@@ -198,7 +198,13 @@ def resolve_initiation_time(
 
     zone = load_timezone(initiation_timezone, "initiation_timezone")
     aware = initiated_at.replace(tzinfo=zone, fold=0)
-    round_trip = aware.astimezone(timezone.utc).astimezone(zone)
+    try:
+        round_trip = aware.astimezone(timezone.utc).astimezone(zone)
+    except OverflowError:
+        raise ValueError(
+            f"{initiated_at.isoformat()} is outside the supported date range "
+            f"in {initiation_timezone}."
+        ) from None
     if round_trip.replace(tzinfo=None) != initiated_at.replace(fold=0):
         raise ValueError(
             f"{initiated_at.isoformat()} does not exist in {initiation_timezone} "

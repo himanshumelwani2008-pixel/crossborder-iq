@@ -42,6 +42,16 @@ __all__ = [
 _ONE_DAY = timedelta(days=1)
 
 
+def _day_after(day: date) -> date:
+    """Return the next calendar day, or raise ValueError after 9999-12-31."""
+    if day >= date.max:
+        raise ValueError(
+            f"Dates after {date.max.isoformat()} are not supported; this "
+            "calculation would go past that date."
+        )
+    return day + _ONE_DAY
+
+
 def load_timezone(name: str, label: str) -> ZoneInfo:
     """Return the ``ZoneInfo`` for an IANA name, or raise a clear ValueError.
 
@@ -170,12 +180,13 @@ def next_business_day(day: date, provider: ProviderArrivalConfig) -> date:
     one business weekday and the holiday list is finite.
 
     Raises:
-        ValueError: If the provider's business weekdays are unusable.
+        ValueError: If the provider's business weekdays are unusable, or the
+            next business day would be after 9999-12-31.
     """
     _check_day_rules(provider)
-    candidate = day + _ONE_DAY
+    candidate = _day_after(day)
     while not is_business_day(candidate, provider):
-        candidate += _ONE_DAY
+        candidate = _day_after(candidate)
     return candidate
 
 
@@ -195,8 +206,9 @@ def processing_date_for(
         ``(initiation time in the provider's timezone, processing date)``.
 
     Raises:
-        ValueError: If ``initiated_at`` has no timezone, or the provider's
-            calendar is invalid (see ``validate_calendar``).
+        ValueError: If ``initiated_at`` has no timezone, the provider's
+            calendar is invalid (see ``validate_calendar``), or the dates
+            involved fall outside 0001-01-01 to 9999-12-31.
     """
     validate_calendar(provider)
     if not isinstance(initiated_at, datetime):
@@ -206,7 +218,13 @@ def processing_date_for(
         )
     if initiated_at.tzinfo is None or initiated_at.utcoffset() is None:
         raise ValueError("initiated_at must be timezone-aware.")
-    local = initiated_at.astimezone(provider_zone(provider))
+    try:
+        local = initiated_at.astimezone(provider_zone(provider))
+    except OverflowError:
+        raise ValueError(
+            f"initiated_at {initiated_at.isoformat()} is outside the supported "
+            "date range in the provider's timezone."
+        ) from None
     local_date = local.date()
     if is_business_day(local_date, provider) and local.time() < provider.cutoff_time:
         return local, local_date
@@ -284,6 +302,8 @@ def skipped_days(
     """
     _check_day_rules(provider)
     days: list[tuple[date, str]] = []
+    if start >= end:  # nothing in between; also avoids stepping past 9999-12-31
+        return days
     current = start + _ONE_DAY
     while current < end:
         reason = non_business_day_reason(current, provider)

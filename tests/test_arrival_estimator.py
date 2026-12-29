@@ -1171,3 +1171,56 @@ class TestFinalCleanup:
 
     def test_percentile_keyword_argument_still_works(self) -> None:
         assert nearest_rank_percentile(sorted_values=(4, 2), percentile=50) == 2
+
+
+# ---------------------------------------------------------------------------
+# Regression tests: dates at the edge of the supported range (PR #2 review)
+# ---------------------------------------------------------------------------
+
+
+class TestDateRangeLimits:
+    """Dates past 9999-12-31 give a clear ValueError, never OverflowError."""
+
+    def test_calendar_helpers_raise_value_error(self) -> None:
+        with pytest.raises(ValueError, match="after 9999-12-31 are not supported"):
+            next_business_day(date(9999, 12, 31), provider())
+        with pytest.raises(ValueError, match="after 9999-12-31 are not supported"):
+            add_business_days(date(9999, 12, 30), 5, provider())
+        assert skipped_days(date.max, date.max, provider()) == []
+
+    def test_estimate_past_last_date_raises_value_error(self) -> None:
+        with pytest.raises(ValueError, match="9999-12-31"):
+            estimate_arrival(
+                datetime(9999, 12, 31, 23, 0, tzinfo=timezone.utc),
+                provider(), history("Provider A", 1, 2, 3), "INR-USD",
+            )
+
+    def test_conversion_outside_range_raises_value_error(self) -> None:
+        new_york = provider(tz="America/New_York")
+        with pytest.raises(ValueError, match="outside the supported date range"):
+            # India is ahead of UTC, so the last UTC moment is past 9999-12-31 there.
+            processing_date_for(datetime.max.replace(tzinfo=timezone.utc), provider())
+        with pytest.raises(ValueError, match="outside the supported date range"):
+            resolve_initiation_time(datetime(9999, 12, 31, 23, 0), "America/New_York")
+
+    def test_one_provider_out_of_range_does_not_stop_others(self) -> None:
+        # Provider B settles only on Mondays and needs 250 business days, which
+        # goes past 9999-12-31; Provider A still gets its estimate.
+        mondays_only = provider("Provider B", business_weekdays=frozenset({0}))
+        result = compare_arrivals(
+            datetime(9999, 6, 1, 4, 0, tzinfo=timezone.utc),
+            [provider(), mondays_only],
+            history("Provider A", 1, 2, 3) + history("Provider B", 250),
+            "INR-USD",
+        )
+        status = {r.provider_name: r.status for r in result.results}
+        assert status == {"Provider A": ArrivalStatus.ESTIMATED, "Provider B": ArrivalStatus.ERROR}
+        error = next(r.error for r in result.results if r.provider_name == "Provider B")
+        assert error is not None and "9999-12-31" in error
+
+    def test_year_one_still_works(self) -> None:
+        estimate = estimate_arrival(
+            datetime(1, 1, 1, 12, 0, tzinfo=timezone.utc), provider(),
+            history("Provider A", 1, 2, 3), "INR-USD",
+        )
+        assert estimate.expected_arrival is not None
