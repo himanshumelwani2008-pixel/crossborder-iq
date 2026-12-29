@@ -25,7 +25,17 @@ CrossBorder IQ are synthetic.
 from __future__ import annotations
 
 import re
-from decimal import ROUND_HALF_UP, Decimal, localcontext
+from decimal import (
+    ROUND_HALF_EVEN,
+    ROUND_HALF_UP,
+    Context,
+    Decimal,
+    DecimalException,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
 from typing import Optional, Sequence
 
 from backend.cost_models import CostComparison, CostQuote, Invoice, ProviderConfig
@@ -50,14 +60,25 @@ _MONEY_PLACES = Decimal("0.01")
 _PERCENT_PLACES = Decimal("0.0001")
 _ONE = Decimal("1")
 _HUNDRED = Decimal("100")
-# Working precision: every calculation uses 50 significant digits. The
-# precision is set in a local Decimal context inside each function, so the
-# caller's own Decimal settings are never changed or used. Any intermediate
-# result that needs more than 50 significant digits is rounded at the 50th
-# digit. Divisions, such as the true cost percentage, are calculated to
-# 50 significant digits before their final rounding. See "Working
-# precision" in docs/cost_engine.md.
+# Working precision: every calculation uses 50 significant digits. Each
+# function runs in a copy of the engine's own Decimal context below, which is
+# built from scratch rather than copied from the caller, so the caller's own
+# Decimal settings (precision, rounding, traps, exponent limits) are never
+# changed or used. Any intermediate result that needs more than 50
+# significant digits is rounded at the 50th digit. Divisions, such as the
+# true cost percentage, are calculated to 50 significant digits before their
+# final rounding. See "Working precision" in docs/cost_engine.md.
 _PRECISION = 50
+_ENGINE_CONTEXT = Context(
+    prec=_PRECISION,
+    rounding=ROUND_HALF_EVEN,  # Decimal's standard default, used only at the 50th digit
+    Emin=-999999,  # Decimal's standard default exponent limits
+    Emax=999999,
+    capitals=1,
+    clamp=0,
+    flags=[],
+    traps=[InvalidOperation, DivisionByZero, Overflow],  # Decimal's standard traps
+)
 
 
 # ---------------------------------------------------------------------------
@@ -208,18 +229,32 @@ def validate_tax_rate(tax_rate: Optional[Decimal]) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _without_negative_zero(value: Decimal) -> Decimal:
+    """Return ``value``, turning a negative zero such as -0.00 into 0.00."""
+    return value.copy_abs() if value.is_zero() else value
+
+
 def _round_money(value: Decimal) -> Decimal:
     """Round an INR amount to 2 decimal places, halves rounded up."""
-    with localcontext() as ctx:
-        ctx.prec = _PRECISION
-        return value.quantize(_MONEY_PLACES, rounding=ROUND_HALF_UP)
+    with localcontext(_ENGINE_CONTEXT):
+        rounded = value.quantize(_MONEY_PLACES, rounding=ROUND_HALF_UP)
+    return _without_negative_zero(rounded)
 
 
 def _round_percent(value: Decimal) -> Decimal:
     """Round a percentage to 4 decimal places, halves rounded up."""
-    with localcontext() as ctx:
-        ctx.prec = _PRECISION
-        return value.quantize(_PERCENT_PLACES, rounding=ROUND_HALF_UP)
+    with localcontext(_ENGINE_CONTEXT):
+        rounded = value.quantize(_PERCENT_PLACES, rounding=ROUND_HALF_UP)
+    return _without_negative_zero(rounded)
+
+
+def _too_large_error(error: DecimalException) -> ValueError:
+    """Turn a Decimal arithmetic error into a clear ValueError."""
+    return ValueError(
+        "Cannot calculate the cost: the amount, exchange rate or fees are too "
+        f"large to calculate exactly within {_PRECISION} significant digits "
+        f"({type(error).__name__})."
+    )
 
 
 def calculate_fx_markup_cost(
@@ -229,10 +264,15 @@ def calculate_fx_markup_cost(
 
     Inputs are not validated here; ``calculate_payment_cost`` validates
     them first.
+
+    Raises:
+        ValueError: If the result is too large to calculate.
     """
-    with localcontext() as ctx:
-        ctx.prec = _PRECISION
-        return amount * mid_market_rate * fx_markup
+    try:
+        with localcontext(_ENGINE_CONTEXT):
+            return amount * mid_market_rate * fx_markup
+    except DecimalException as error:
+        raise _too_large_error(error) from None
 
 
 def calculate_true_cost_percentage(
@@ -246,17 +286,20 @@ def calculate_true_cost_percentage(
     done at 50 significant digits, then rounded to 4 decimal places.
 
     Raises:
-        ValueError: If the invoice value ``A × r`` is not greater than zero.
+        ValueError: If the invoice value ``A × r`` is not greater than zero,
+            or the numbers are too large to calculate.
     """
-    with localcontext() as ctx:
-        ctx.prec = _PRECISION
-        invoice_value_inr = invoice_amount * mid_market_rate
-        if invoice_value_inr <= 0:
-            raise ValueError(
-                "Cannot calculate a true cost percentage: invoice amount and "
-                "exchange rate must both be greater than zero."
-            )
-        return _round_percent(total_additional_cost_inr / invoice_value_inr * _HUNDRED)
+    try:
+        with localcontext(_ENGINE_CONTEXT):
+            invoice_value_inr = invoice_amount * mid_market_rate
+            if invoice_value_inr <= 0:
+                raise ValueError(
+                    "Cannot calculate a true cost percentage: invoice amount and "
+                    "exchange rate must both be greater than zero."
+                )
+            return _round_percent(total_additional_cost_inr / invoice_value_inr * _HUNDRED)
+    except DecimalException as error:
+        raise _too_large_error(error) from None
 
 
 def calculate_payment_cost(
@@ -280,7 +323,8 @@ def calculate_payment_cost(
             as a decimal (18% = Decimal("0.18")).
 
     Raises:
-        ValueError: If any input is invalid.
+        ValueError: If any input is invalid, or the numbers are too large
+            to calculate within 50 significant digits.
     """
     validate_invoice(invoice)
     validate_exchange_rate(mid_market_rate)
@@ -301,13 +345,29 @@ def _build_quote(
     Returns the rounded ``CostQuote`` and the unrounded total additional
     cost (at 50 significant digits of working precision). ``compare_routes`` ranks on the unrounded cost, so two providers
     whose costs differ by less than a paisa are still ordered correctly.
+
+    Raises:
+        ValueError: If the numbers are too large to calculate. Both public
+            entry points (``calculate_payment_cost`` and ``compare_routes``)
+            call this, so neither lets a Decimal error escape.
     """
+    try:
+        return _calculate_quote(invoice, provider, mid_market_rate, tax_rate)
+    except DecimalException as error:
+        raise _too_large_error(error) from None
+
+
+def _calculate_quote(
+    invoice: Invoice,
+    provider: ProviderConfig,
+    mid_market_rate: Decimal,
+    tax_rate: Decimal,
+) -> tuple[CostQuote, Decimal]:
+    """The calculation behind ``_build_quote``; may raise Decimal errors."""
     a = invoice.amount
     r = mid_market_rate
 
-    with localcontext() as ctx:
-        ctx.prec = _PRECISION
-
+    with localcontext(_ENGINE_CONTEXT):
         fx_markup_cost = calculate_fx_markup_cost(a, r, provider.fx_markup)
         percentage_fee = a * provider.percentage_fee  # in invoice currency
 
@@ -383,7 +443,8 @@ def compare_routes(
 
     Raises:
         ValueError: If any input is invalid, the provider list is empty,
-            or two providers share a name.
+            two providers share a name, or the numbers are too large to
+            calculate within 50 significant digits.
     """
     validate_invoice(invoice)
     validate_exchange_rate(mid_market_rate)

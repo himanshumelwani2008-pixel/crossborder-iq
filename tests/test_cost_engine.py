@@ -11,6 +11,7 @@ not real provider pricing.
 from __future__ import annotations
 
 import ast
+import decimal
 import inspect
 from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal, localcontext
@@ -625,3 +626,117 @@ class TestHelperFunctions:
     def test_models_are_immutable(self, providers):
         with pytest.raises(AttributeError):
             providers[0].fixed_fee = Decimal("0")  # type: ignore[misc]
+
+
+# ---------------------------------------------------------------------------
+# Regression tests for the PR #1 review findings
+# ---------------------------------------------------------------------------
+
+
+def _comparison_values(comparison: CostComparison) -> list[tuple[str, ...]]:
+    """Every output value as text, so -0.00 and 0.00 would differ."""
+    return [
+        tuple(str(getattr(q, field)) for field in q.__dataclass_fields__)
+        for q in comparison.quotes
+    ]
+
+
+class TestDecimalContextIsolation:
+    """Finding 1: the caller's Decimal settings must not affect the engine."""
+
+    def test_caller_inexact_trap_does_not_interfere(self, providers):
+        expected = compare_routes(make_invoice(), providers, Decimal("83.17"), TAX)
+        with localcontext() as ctx:
+            ctx.traps[decimal.Inexact] = True
+            ctx.traps[decimal.Rounded] = True
+            result = compare_routes(make_invoice(), providers, Decimal("83.17"), TAX)
+            quote = calculate_payment_cost(make_invoice(), providers[0], Decimal("83.17"), TAX)
+            percent = calculate_true_cost_percentage(Decimal("1"), Decimal("3"), Decimal("7"))
+        assert _comparison_values(result) == _comparison_values(expected)
+        assert quote == expected.quotes[[q.provider_name for q in expected.quotes].index("Bank Wire")]
+        assert percent == Decimal("4.7619")
+
+    def test_other_caller_settings_do_not_interfere(self, providers):
+        expected = compare_routes(make_invoice(), providers, RATE, TAX)
+        with localcontext() as ctx:
+            ctx.prec = 2
+            ctx.rounding = decimal.ROUND_DOWN
+            ctx.Emax = 3
+            ctx.Emin = -3
+            result = compare_routes(make_invoice(), providers, RATE, TAX)
+        assert _comparison_values(result) == _comparison_values(expected)
+
+    def test_caller_context_is_left_unchanged(self, providers):
+        with localcontext() as ctx:
+            ctx.prec = 7
+            ctx.traps[decimal.Inexact] = True
+            ctx.clear_flags()
+            compare_routes(make_invoice(), providers, Decimal("83.17"), TAX)
+            assert ctx.prec == 7
+            assert ctx.traps[decimal.Inexact]
+            assert not any(ctx.flags.values())
+
+
+class TestOversizedInputs:
+    """Finding 2: unprocessable numbers raise ValueError, not Decimal errors."""
+
+    @pytest.mark.parametrize("amount", ["1E+47", "1E+49", "1E+999999"])
+    def test_oversized_amount(self, providers, amount):
+        invoice = make_invoice(amount)
+        with pytest.raises(ValueError, match="too large to calculate"):
+            calculate_payment_cost(invoice, providers[0], RATE, TAX)
+        with pytest.raises(ValueError, match="too large to calculate"):
+            compare_routes(invoice, providers, RATE, TAX)
+
+    @pytest.mark.parametrize("rate", ["1E+60", "1E+999999"])
+    def test_oversized_exchange_rate(self, providers, rate):
+        with pytest.raises(ValueError, match="too large to calculate"):
+            calculate_payment_cost(make_invoice(), providers[0], Decimal(rate), TAX)
+        with pytest.raises(ValueError, match="too large to calculate"):
+            compare_routes(make_invoice(), providers, Decimal(rate), TAX)
+
+    def test_oversized_fee(self):
+        provider = make_provider("Huge", "0", "1E+999999", "0", "0")
+        with pytest.raises(ValueError, match="too large to calculate"):
+            compare_routes(make_invoice(), [provider], RATE, TAX)
+
+    def test_helpers_raise_value_error(self):
+        with pytest.raises(ValueError, match="too large to calculate"):
+            calculate_fx_markup_cost(Decimal("1E+999999"), RATE, Decimal("0.5"))
+        with pytest.raises(ValueError, match="too large to calculate"):
+            calculate_true_cost_percentage(Decimal("1E+999999"), Decimal("1E-999990"), RATE)
+
+    def test_large_valid_invoice_still_works(self, providers):
+        quote = calculate_payment_cost(make_invoice("1E+40"), providers[0], RATE, TAX)
+        assert quote.total_rupee_outlay > 0
+
+
+class TestNegativeZero:
+    """Finding 3: results never show a negative zero such as -0.00."""
+
+    def test_negative_zero_fees(self):
+        provider = make_provider("Zero", "-0", "-0", "-0", "-0")
+        comparison = compare_routes(make_invoice(), [provider], RATE, Decimal("-0"))
+        quote = comparison.quotes[0]
+        for field in (
+            "fx_markup_cost_inr", "fixed_fee_inr", "percentage_fee_inr",
+            "intermediary_fee_inr", "tax_amount_inr", "total_fee_cost_inr",
+            "total_additional_cost_inr",
+        ):
+            value = getattr(quote, field)
+            assert value == Decimal("0.00") and not value.is_signed(), field
+            assert str(value) == "0.00", field
+        assert str(quote.true_cost_percentage) == "0.0000"
+        assert not quote.true_cost_percentage.is_signed()
+
+    def test_negative_zero_mixed_with_real_fees(self):
+        provider = make_provider("Mixed", "-0", "5", "-0", "-0")
+        quote = calculate_payment_cost(make_invoice(), provider, RATE, TAX)
+        assert str(quote.fx_markup_cost_inr) == "0.00"
+        assert str(quote.percentage_fee_inr) == "0.00"
+        assert quote.fixed_fee_inr == Decimal("415.00")
+
+    def test_rounding_helpers_normalise_negative_zero(self):
+        assert str(cost_engine._round_money(Decimal("-0.001"))) == "0.00"
+        assert str(cost_engine._round_percent(Decimal("-0.00001"))) == "0.0000"
+        assert cost_engine._round_money(Decimal("-0.005")) == Decimal("-0.01")
