@@ -1,0 +1,4 @@
+# Backend A - Cost Engine dependencies.
+# Backend C: merge these into the main backend requirements when the API app is added.
+pydantic>=2.0,<3.0
+pytest>=8.0

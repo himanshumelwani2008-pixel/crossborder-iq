@@ -1,0 +1,36 @@
+{
+  "disclaimer": "FICTIONAL PROTOTYPE DATA. These providers and their fees are invented for the CrossBorder IQ hackathon prototype. They are NOT real quotations from any bank or payment provider. Replace this file with verified data before any real use.",
+  "units": {
+    "fixed_fee": "invoice currency, e.g. 25 means USD 25 for a USD invoice",
+    "intermediary_charge": "invoice currency",
+    "percentage_fee": "decimal fraction of the invoice amount, 0.005 = 0.5%",
+    "fx_markup": "decimal fraction over the reference exchange rate, 0.01 = 1%",
+    "tax_rate": "decimal fraction applied to fixed_fee, intermediary_charge and percentage fee, 0.18 = 18%"
+  },
+  "providers": [
+    {
+      "name": "Alpha Bank Wire (fictional)",
+      "fixed_fee": 25,
+      "percentage_fee": 0.0,
+      "fx_markup": 0.01,
+      "intermediary_charge": 20,
+      "tax_rate": 0.18
+    },
+    {
+      "name": "Beta Remit (fictional)",
+      "fixed_fee": 5,
+      "percentage_fee": 0.005,
+      "fx_markup": 0.004,
+      "intermediary_charge": 0,
+      "tax_rate": 0.18
+    },
+    {
+      "name": "Gamma Pay (fictional)",
+      "fixed_fee": 0,
+      "percentage_fee": 0.0035,
+      "fx_markup": 0.0075,
+      "intermediary_charge": 10,
+      "tax_rate": 0.18
+    }
+  ]
+}
