@@ -2,11 +2,17 @@
 
 A prototype of an intelligent international payment platform, built for a hackathon.
 
-The first backend module is implemented: the **Backend A Cost Engine**. It
-calculates the true cost of paying a foreign-currency invoice from INR
-through each payment route and ranks the routes from cheapest to most
-expensive. See [Backend A – Cost Engine](#backend-a--cost-engine-module-1)
-below and [docs/cost_engine.md](docs/cost_engine.md).
+Two Backend A modules are implemented:
+
+* the **Cost Engine**, which calculates the true cost of paying a
+  foreign-currency invoice from INR through each payment route and ranks the
+  routes from cheapest to most expensive; see
+  [Backend A – Cost Engine](#backend-a--cost-engine-module-1) and
+  [docs/cost_engine.md](docs/cost_engine.md);
+* the **Arrival Estimator**, which estimates when a payment is likely to
+  arrive through each route; see
+  [Backend A – Arrival Estimator](#backend-a--arrival-estimator-module-2) and
+  [docs/arrival_estimator.md](docs/arrival_estimator.md).
 
 > All payment providers, fees and payment histories in this project are synthetic.
 > The platform does not transfer real money.
@@ -36,6 +42,7 @@ below and [docs/cost_engine.md](docs/cost_engine.md).
 | Module | Owner | Status | Docs |
 |---|---|---|---|
 | Cost Engine (`backend/cost_engine.py`) | Backend A | Module 1 ready for integration | [docs/cost_engine.md](docs/cost_engine.md) |
+| Arrival Estimator (`backend/arrival_estimator.py`) | Backend A | Module 2 implemented; awaiting synthetic settlement data | [docs/arrival_estimator.md](docs/arrival_estimator.md) |
 
 ### Backend A – Cost Engine (Module 1)
 
@@ -73,6 +80,58 @@ python -m pytest tests/test_cost_engine.py -v
 
 See [docs/cost_engine.md](docs/cost_engine.md) for formulas, worked examples
 and the Backend C integration guide.
+
+### Backend A – Arrival Estimator (Module 2)
+
+Estimates when a payment is likely to reach the beneficiary through each
+route, as an earliest / expected / latest arrival window. It uses the
+provider's cutoff time, timezone, business days and configured holidays,
+plus historical settlement times.
+
+Main features:
+
+- **Cutoff and timezone rules**: each provider's cutoff is applied in its own
+  IANA timezone (standard-library `zoneinfo`), including daylight-saving
+  changes. A payment at or after the cutoff moves to the next business day.
+- **Business-day calendar**: weekends and configured holidays are skipped.
+  Weekdays and holidays are set per provider; no holidays are built in.
+- **Historical analysis**: 10th / 50th / 90th nearest-rank percentiles of
+  past settlement times, for the same provider and corridor only. Invalid
+  records are excluded with a reason.
+- **Honest output**: a data-quality rating (high / medium / low / none),
+  warnings for small samples, a plain-language explanation, and an
+  `insufficient_data` result instead of a guess when there is no history.
+  Estimates are never guarantees.
+- **Provider comparison**: providers are ranked by expected arrival. One
+  provider's missing data or bad configuration does not stop the others.
+
+```python
+from backend.arrival_estimator import compare_arrivals, estimate_arrival
+from backend.arrival_models import ProviderArrivalConfig, SettlementObservation
+```
+
+Run its tests from the repository root:
+
+```bash
+python -m pytest tests/test_arrival_estimator.py -v
+```
+
+On Windows, also run `pip install tzdata` (Windows has no built-in timezone
+database). One test also runs `mypy --strict` on the documented usage
+example; it is reported as **skipped** if mypy is not installed
+(`pip install mypy` to run it).
+
+No settlement dataset exists in `data/` yet; see
+[docs/arrival_estimator.md](docs/arrival_estimator.md) for the record format
+the Data team should supply.
+
+> **Integration note (Backend C):** `parse_settlement_records` needs valid
+> provider calendars. If any calendar passed to it is invalid (for example an
+> unknown timezone) or two share a name, the **whole call** raises
+> `ValueError`. Pass it only calendars that pass
+> `validate_provider_arrival_config`; `compare_arrivals` can still receive
+> every provider and reports invalid ones as `error` entries. See
+> [Integration](docs/arrival_estimator.md#15-integration) for example code.
 
 ## Getting started
 
