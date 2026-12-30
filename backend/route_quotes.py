@@ -12,9 +12,14 @@ and returns a ``RouteQuotes``:
   cheapest first, each with ``provider_id`` (from the canonical file) and
   ``provider_name`` (display name, such as ``"Bank wire"``) beside the
   unchanged ``CostQuote``.
-* ``status == "unavailable"``: no quotes, and ``unavailable_reason`` says
+* ``status == "unavailable"``: no quotes and no ranking, and ``unavailable_reason`` says
   why: ``"unsupported_currency"``, ``"missing_rate"`` or ``"invalid_rate"``,
   with a plain ``message``. No rate or price is ever substituted.
+
+Availability is decided per invoice: every provider is priced from the
+same validated file and the same two rates, so either all providers are
+quoted or none is. ``available_currencies(inr_rates)`` says in advance
+which supported currencies can be quoted with a given set of rates.
 
 An invoice that is itself invalid (empty id, amount not above zero,
 malformed currency code) is a bad request, not an unavailable quote:
@@ -51,6 +56,7 @@ __all__ = [
     "INVALID_RATE",
     "ProviderQuote",
     "RouteQuotes",
+    "available_currencies",
     "quote_invoice_routes",
 ]
 
@@ -144,6 +150,34 @@ def _rate_problem(inr_rates: Mapping[str, object], code: str) -> Optional[tuple[
     if not value.is_finite() or value <= 0:
         return INVALID_RATE, f"{code}/INR rate must be a finite number above zero, got {value}."
     return None
+
+
+def available_currencies(inr_rates: Mapping[str, Decimal]) -> tuple[str, ...]:
+    """Supported currencies that can actually be quoted with these rates.
+
+    ``SUPPORTED_CURRENCIES`` lists what the conversion logic handles; whether
+    a currency can be quoted also needs a valid USD rate and a valid rate for
+    that currency. With the Data team's current FX files, for example, AED
+    is supported but not available, because none of them has an AED rate.
+
+    Args:
+        inr_rates: INR per 1 unit of each currency, as Decimals.
+
+    Returns:
+        The quotable currencies, in ``SUPPORTED_CURRENCIES`` order; empty if
+        the USD rate is missing or invalid.
+
+    Raises:
+        ValueError: If ``inr_rates`` is not a mapping.
+    """
+    if not isinstance(inr_rates, Mapping):
+        raise ValueError(
+            "inr_rates must be a mapping of currency code to Decimal, "
+            f"got {type(inr_rates).__name__}."
+        )
+    if _rate_problem(inr_rates, CANONICAL_FEE_CURRENCY) is not None:
+        return ()
+    return tuple(code for code in SUPPORTED_CURRENCIES if _rate_problem(inr_rates, code) is None)
 
 
 def quote_invoice_routes(

@@ -72,7 +72,11 @@ Main features:
   fixed and intermediary fees in USD). `get_provider_configs` loads it and
   converts those fees into the invoice currency: USD, EUR, GBP, SGD, JPY,
   AED, AUD or CAD. Exchange rates are inputs (INR per 1 unit, so per 1 yen
-  for JPY); nothing is fetched.
+  for JPY); nothing is fetched. **AED cannot be quoted yet**: none of the
+  Data team's FX files has an AED rate, so AED quotes come back
+  `unavailable` (`available_currencies(inr_rates)` lists what can be
+  quoted). Using the USD fees for AED, AUD and CAD is a synthetic
+  assumption awaiting Data team approval.
 - **Quotes for Backend C**: `quote_invoice_routes(invoice, inr_rates)`
   returns every provider's quote, ranked, with `provider_id` and
   `provider_name` (`Bank wire`, `Provider A`, `Provider B`, `Provider C`), or

@@ -17,7 +17,8 @@ import json
 import re
 from collections import Counter
 from dataclasses import FrozenInstanceError, fields
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,7 @@ from backend.route_quotes import (
     UNSUPPORTED_CURRENCY,
     ProviderQuote,
     RouteQuotes,
+    available_currencies,
     quote_invoice_routes,
 )
 
@@ -62,6 +64,15 @@ EXPECTED_RANKING = {
     "AED": [("PROV_B", "316.40"), ("PROV_A", "731.97"), ("BANK", "3861.37"), ("PROV_C", "4061.34")],
     "AUD": [("PROV_B", "756.00"), ("PROV_A", "1068.58"), ("PROV_C", "4261.04"), ("BANK", "4463.62")],
     "CAD": [("PROV_B", "854.00"), ("PROV_A", "1143.62"), ("PROV_C", "4305.56"), ("BANK", "4597.88")],
+}
+
+
+#: The Data team's ECB snapshot (12_live_data/ecb_official_snapshot_2026-12-24.csv),
+#: typed in: INR per 1 unit. It has no AED rate.
+DATA_TEAM_ECB_2026_12_24 = {
+    "USD": Decimal("92.894343151"), "EUR": Decimal("99.3505"), "GBP": Decimal("118.672806326"),
+    "SGD": Decimal("71.5060457752"), "JPY": Decimal("0.5735840887"),
+    "AUD": Decimal("60.5352790641"), "CAD": Decimal("64.6728941544"),
 }
 
 
@@ -268,6 +279,99 @@ class TestApiContract:
             compare({"invoice_id": "X", "amount": "1", "currency": "EUR"}, {"USD": "eighty-three"})
         with pytest.raises(ValueError):
             compare({"invoice_id": "X", "amount": "-1", "currency": "EUR"}, {"USD": "83", "EUR": "90"})
+
+
+# ---------------------------------------------------------------------------
+# Which currencies can be quoted, and the documented responses
+# ---------------------------------------------------------------------------
+
+
+def no_floats(value: object) -> bool:
+    if isinstance(value, float):
+        return False
+    if isinstance(value, dict):
+        return all(no_floats(v) for v in value.values())
+    if isinstance(value, list):
+        return all(no_floats(v) for v in value)
+    return True
+
+
+class TestAvailability:
+    def test_aed_not_available_with_data_team_rates(self) -> None:
+        assert available_currencies(DATA_TEAM_ECB_2026_12_24) == ("USD", "EUR", "GBP", "SGD", "JPY", "AUD", "CAD")
+
+    def test_aed_quote_unavailable_with_data_team_rates(self) -> None:
+        """Regression: no AED rate in the Data FX files means no AED quote, never a guessed one."""
+        result = quote_invoice_routes(Invoice("INV-AED", Decimal("2500"), "AED"), DATA_TEAM_ECB_2026_12_24)
+        assert (result.status, result.unavailable_reason) == (UNAVAILABLE, MISSING_RATE)
+        assert result.quotes == () and result.cheapest_provider_id is None and result.most_expensive_provider_id is None
+
+    @pytest.mark.parametrize("currency", ["AUD", "CAD"])
+    def test_aud_cad_quoted_with_data_team_rates(self, currency: str) -> None:
+        result = quote_invoice_routes(Invoice("X", Decimal("2500"), currency), DATA_TEAM_ECB_2026_12_24)
+        assert result.status == AVAILABLE and len(result.quotes) == 4
+
+    def test_all_eight_with_all_rates(self) -> None:
+        assert available_currencies(RATES) == SUPPORTED_CURRENCIES
+
+    @pytest.mark.parametrize("usd", [None, Decimal("0"), Decimal("NaN"), 83.0])
+    def test_nothing_available_without_valid_usd_rate(self, usd: Any) -> None:
+        assert available_currencies(RATES | {"USD": usd}) == ()
+
+    def test_invalid_rate_excludes_currency(self) -> None:
+        assert "CAD" not in available_currencies(RATES | {"CAD": Decimal("-61")})
+        assert "JPY" not in available_currencies(RATES | {"JPY": "0.55"})
+
+    def test_unsupported_codes_never_listed(self) -> None:
+        assert available_currencies(RATES | {"CNY": Decimal("11.5")}) == SUPPORTED_CURRENCIES
+
+    def test_rates_must_be_mapping(self) -> None:
+        with pytest.raises(ValueError, match="inr_rates must be a mapping"):
+            available_currencies([("USD", Decimal("83"))])  # type: ignore[arg-type]
+
+    def test_consistent_with_quotes(self) -> None:
+        for rates in (RATES, DATA_TEAM_ECB_2026_12_24, {"USD": Decimal("83")}, {}):
+            for currency in SUPPORTED_CURRENCIES:
+                expected = currency in available_currencies(rates)
+                assert (quote(currency, rates).status == AVAILABLE) is expected, (currency, rates)
+
+
+class TestDocumentedResponses:
+    def json_blocks(self) -> list[Any]:
+        doc = (REPO_ROOT / "docs" / "cost_engine.md").read_text(encoding="utf-8")
+        section = doc[doc.index("### API contract for Backend C"):doc.index("### Ownership")]
+        return [json.loads(block) for block in re.findall(r"```json\n(.*?)```", section, re.S)]
+
+    def test_doc_examples_are_real_output(self) -> None:
+        aud, aed = self.json_blocks()
+        rates = {"USD": DATA_TEAM_ECB_2026_12_24["USD"], "AUD": DATA_TEAM_ECB_2026_12_24["AUD"]}
+        assert aud == quote_invoice_routes(Invoice("INV-2041", Decimal("2500"), "AUD"), rates).to_dict()
+        assert aed == quote_invoice_routes(
+            Invoice("INV-2042", Decimal("2500"), "AED"), {"USD": DATA_TEAM_ECB_2026_12_24["USD"]}
+        ).to_dict()
+        assert [(q["provider_id"], q["provider_name"]) for q in aud["quotes"]] == [
+            ("PROV_B", "Provider B"), ("PROV_A", "Provider A"), ("PROV_C", "Provider C"), ("BANK", "Bank wire"),
+        ]
+
+    def test_doc_aud_totals_by_data_team_formula(self) -> None:
+        """Cost = A·r·m + (1+t)·(r_usd·(F+I) + r·p·A), exact fractions, typed-in fees."""
+        aud, _ = self.json_blocks()
+        A, r, ru, t = Fraction(2500), Fraction("60.5352790641"), Fraction("92.894343151"), Fraction("0.18")
+        fees = {"BANK": ("0.018", "15", "0.001", "20"), "PROV_A": ("0.006", "5", "0.004", "0"),
+                "PROV_B": ("0.014", "0", "0", "0"), "PROV_C": ("0.004", "30", "0.002", "10")}
+        for q in aud["quotes"]:
+            m, f, p, i = map(Fraction, fees[q["provider_id"]])
+            cost = A * r * m + (1 + t) * (ru * (f + i) + r * p * A)
+            expected = (Decimal(cost.numerator) / Decimal(cost.denominator)).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP)
+            assert q["total_additional_cost_inr"] == str(expected), q["provider_id"]
+
+    @pytest.mark.parametrize("currency", SUPPORTED_CURRENCIES)
+    def test_json_has_no_floats_and_is_deterministic(self, currency: str) -> None:
+        first = quote(currency).to_dict()
+        assert no_floats(first)
+        assert json.dumps(first) == json.dumps(quote(currency).to_dict())
+        assert json.loads(json.dumps(first)) == first  # round-trips exactly
 
 
 # ---------------------------------------------------------------------------

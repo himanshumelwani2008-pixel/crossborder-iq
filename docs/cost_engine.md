@@ -380,7 +380,18 @@ providers.json → load_canonical_pricing() → get_provider_configs() → compa
  USD fees)                                    currency)               unchanged)          available/unavailable)
 ```
 
-Supported invoice currencies: **USD, EUR, GBP, SGD, JPY, AED, AUD, CAD**.
+Currencies the conversion logic supports: **USD, EUR, GBP, SGD, JPY, AED,
+AUD, CAD** (`SUPPORTED_CURRENCIES`). Whether a currency can actually be
+quoted depends on having a valid rate for it: with the Data team's current
+FX files, **seven are quotable and AED is not** (no AED rate exists).
+`available_currencies(inr_rates)` reports this for any set of rates.
+
+| Currency | Conversion supported | Rate in Data team FX files | Fee basis | Quotable now |
+|---|---|---|---|---|
+| USD | Yes (no conversion) | Yes | Canonical USD fees | **Yes** |
+| EUR, GBP, SGD, JPY | Yes | Yes | USD fees converted; Data team's documented formula | **Yes** |
+| AUD, CAD | Yes | Yes | USD fees converted; **synthetic assumption, Data approval pending** | **Yes** |
+| AED | Yes | **No** | USD fees converted; **synthetic assumption, Data approval pending** | **No**: unavailable, `missing_rate` |
 
 ### Canonical pricing: one source of truth
 
@@ -483,20 +494,46 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
   cost and total debit to the paisa. Eight rows are kept as fixed tests, and
   the full 500-row check runs whenever the Data team's folder is present.
 - **AED, AUD and CAD** use the same USD fees and the same conversion. This
-  is the documented synthetic assumption: `providers.json` states each
-  provider's fees once, in USD, with no per-currency prices or exclusions,
-  and the Data team's 5,000-payment dataset sends payments through all four
-  providers in all eight currencies. No other currency's prices are reused.
-- **No approved AED rate exists yet.** None of the Data team's FX files
-  (`01_fx_rates/fx_inr_per_unit_daily.csv`, `12_live_data/` snapshots)
-  include AED, so AED quotes are **unavailable** until the integration layer
-  supplies an AED/INR rate. No rate is derived (for example from the USD
-  peg).
+  is a **synthetic demonstration assumption, not approved pricing**:
+  `providers.json` states each provider's fees once, in USD, with no
+  per-currency prices or exclusions, and the Data team's 5,000-payment
+  dataset sends payments through all four providers in all eight
+  currencies. But the Data team's documented formula names only EUR, GBP,
+  SGD and JPY, and no Data document approves applying these fees to AED,
+  AUD or CAD. **Approval by the Data team is pending.** No other currency's
+  prices are reused.
+- **No approved AED rate exists.** Checked in every FX file on the Data
+  branch (table below): none contains AED. AED figures appear only as
+  synthetic per-row rates in `10_priority3_synthetic_data/` (generated from
+  a hard-coded base of 25.0 with noise), and as quarterly interbank rates in
+  the World Bank remittance survey (`03_payment_costs/`, latest 2025 Q3).
+  Neither is an FX rate source, so neither is used. AED quotes are
+  **unavailable** until the integration layer supplies an approved AED/INR
+  rate. No rate is derived (for example from the USD peg).
 - **Rates come from the Data/integration layer** (for example the Data
   team's `USD_INR` and `EUR_INR` values, which use the same "INR per 1 unit"
   convention). Nothing here, and nothing in the cost engine, fetches rates or
   calls an external service. A missing rate is an error; no rate is ever
   substituted.
+
+### Data team FX sources (branch `upload/crossborder-iq-2026-12-29`)
+
+All are **INR per 1 unit** of the foreign currency (stated in each file's
+`quote_convention`, or in `DATA_DICTIONARY.md` for the CSVs). JPY is per
+1 yen.
+
+| Path (under `crossborder-iq-data/`) | Fields | Date | AUD | CAD | AED |
+|---|---|---|---|---|---|
+| `01_fx_rates/fx_inr_per_unit_daily.csv` | `date`, then one column per currency: USD, EUR, GBP, SGD, JPY, CNY, AUD, CAD, CHF, HKD, THB, MYR, KRW | Daily, 2014-12-31 to 2026-12-24 (3,069 rows) | Yes | Yes | **No** |
+| `01_fx_rates/reference_snapshot_2026-12-24.json` | `rates` keyed `USD`, `EUR`, ... | 2026-12-24 | Yes | Yes | **No** |
+| `01_fx_rates/latest_rates_cache.json`, `latest_rates_fallback.json` | `rates` keyed `USD_INR`, ... with `value`, `as_of`, `status` | 2026-12-24 (`cached` / `fallback`) | Yes | Yes | **No** |
+| `12_live_data/ecb_official_snapshot_2026-12-24.csv` / `.json` | `currency`, `inr_per_unit`, `observation_date`, `source`, `status`, `rate_type` | 2026-12-24 (`CACHED`, ECB) | Yes | Yes | **No** |
+| `12_live_data/fx_latest.json`, `fx_last_good.json` | `rates` keyed `USD_INR`, ... | 2026-12-28 (`live`) | Yes | Yes | **No** (and no `EUR_INR`) |
+| `01_fx_rates/usd_inr_fed_h10_daily.csv`, `fx_provider_comparison_daily.csv` | USD/INR only | to 2026-12-18 | – | – | – |
+
+Per the Data team's notes these are reference rates, not rates a provider
+guarantees. Which source and date to use for a quote is the integration
+layer's choice; Backend A only requires valid INR-per-unit Decimals.
 
 ### Function signatures
 
@@ -525,6 +562,9 @@ quote_invoice_routes(
 #             cheapest_provider_id, most_expensive_provider_id, unavailable_reason, message)
 # ProviderQuote(provider_id, provider_name, quote: CostQuote)
 # RouteQuotes.to_dict() -> JSON-safe dict (Decimals as text)
+
+available_currencies(inr_rates: Mapping[str, Decimal]) -> tuple[str, ...]
+# supported currencies quotable with these rates, e.g. all but AED today
 ```
 
 The cost engine's functions, `ProviderConfig`, `CostQuote` and
@@ -557,21 +597,111 @@ below). Messages, for example:
 ### API contract for Backend C
 
 `quote_invoice_routes(invoice, inr_rates)` is the one call Backend C needs.
-`RouteQuotes.to_dict()` gives:
+`RouteQuotes.to_dict()` gives the response body. Real output for an AUD
+2,500 invoice with the Data team's ECB snapshot of 24 Dec 2026 (USD
+92.894343151, AUD 60.5352790641 INR per unit):
 
 ```json
 {
-  "invoice_id": "INV-9", "invoice_currency": "EUR", "status": "available",
-  "unavailable_reason": null, "message": null,
-  "cheapest_provider_id": "PROV_B", "most_expensive_provider_id": "BANK",
+  "invoice_id": "INV-2041",
+  "invoice_currency": "AUD",
+  "status": "available",
+  "unavailable_reason": null,
+  "message": null,
+  "cheapest_provider_id": "PROV_B",
+  "most_expensive_provider_id": "BANK",
   "quotes": [
-    {"provider_id": "PROV_B", "provider_name": "Provider B", "invoice_amount": "1000",
-     "invoice_currency": "EUR", "mid_market_rate": "90", "...": "every CostQuote field",
-     "total_additional_cost_inr": "1260.00", "total_rupee_outlay": "91260.00",
-     "true_cost_percentage": "1.4000"}
+    {
+      "provider_id": "PROV_B",
+      "provider_name": "Provider B",
+      "invoice_amount": "2500",
+      "invoice_currency": "AUD",
+      "mid_market_rate": "60.5352790641",
+      "fx_markup_cost_inr": "2118.73",
+      "fixed_fee_inr": "0.00",
+      "percentage_fee_inr": "0.00",
+      "intermediary_fee_inr": "0.00",
+      "tax_amount_inr": "0.00",
+      "total_fee_cost_inr": "0.00",
+      "total_additional_cost_inr": "2118.73",
+      "total_rupee_outlay": "153456.93",
+      "true_cost_percentage": "1.4000"
+    },
+    {
+      "provider_id": "PROV_A",
+      "provider_name": "Provider A",
+      "invoice_amount": "2500",
+      "invoice_currency": "AUD",
+      "mid_market_rate": "60.5352790641",
+      "fx_markup_cost_inr": "908.03",
+      "fixed_fee_inr": "464.47",
+      "percentage_fee_inr": "605.35",
+      "intermediary_fee_inr": "0.00",
+      "tax_amount_inr": "192.57",
+      "total_fee_cost_inr": "1262.39",
+      "total_additional_cost_inr": "2170.42",
+      "total_rupee_outlay": "153508.62",
+      "true_cost_percentage": "1.4342"
+    },
+    {
+      "provider_id": "PROV_C",
+      "provider_name": "Provider C",
+      "invoice_amount": "2500",
+      "invoice_currency": "AUD",
+      "mid_market_rate": "60.5352790641",
+      "fx_markup_cost_inr": "605.35",
+      "fixed_fee_inr": "2786.83",
+      "percentage_fee_inr": "302.68",
+      "intermediary_fee_inr": "928.94",
+      "tax_amount_inr": "723.32",
+      "total_fee_cost_inr": "4741.77",
+      "total_additional_cost_inr": "5347.12",
+      "total_rupee_outlay": "156685.32",
+      "true_cost_percentage": "3.5332"
+    },
+    {
+      "provider_id": "BANK",
+      "provider_name": "Bank wire",
+      "invoice_amount": "2500",
+      "invoice_currency": "AUD",
+      "mid_market_rate": "60.5352790641",
+      "fx_markup_cost_inr": "2724.09",
+      "fixed_fee_inr": "1393.42",
+      "percentage_fee_inr": "151.34",
+      "intermediary_fee_inr": "1857.89",
+      "tax_amount_inr": "612.48",
+      "total_fee_cost_inr": "4015.12",
+      "total_additional_cost_inr": "6739.20",
+      "total_rupee_outlay": "158077.40",
+      "true_cost_percentage": "4.4531"
+    }
   ]
 }
 ```
+
+And for AED, for which no rate exists:
+
+```json
+{
+  "invoice_id": "INV-2042",
+  "invoice_currency": "AED",
+  "status": "unavailable",
+  "unavailable_reason": "missing_rate",
+  "message": "AED/INR rate is missing (INR per 1 AED); no rate is assumed.",
+  "cheapest_provider_id": null,
+  "most_expensive_provider_id": null,
+  "quotes": []
+}
+```
+
+Both examples are checked against the code's real output in
+`tests/test_route_quotes.py`.
+
+Fields: `status` is `"available"` or `"unavailable"`. When unavailable,
+`unavailable_reason` is `"unsupported_currency"`, `"missing_rate"` or
+`"invalid_rate"`, `message` explains it, and `quotes` is empty with both
+ranking ids `null`: no provider is ever ranked without a quote. Every
+amount is a decimal string, never a JSON float. Key order is fixed.
 
 | Situation | Result |
 |---|---|
@@ -627,10 +757,12 @@ existing readers still work.
 ### Worked examples: 1,000 units (¥150,000), 18% tax
 
 Illustrative rates (test fixtures, **not live rates**), INR per 1 unit:
-USD 83, EUR 90, GBP 105, SGD 62, JPY 0.55, AED 22.6, AUD 54, CAD 61. Total
-additional cost in INR:
+USD 83, EUR 90, GBP 105, SGD 62, JPY 0.55, AED 22.6, AUD 54, CAD 61. The AED
+column is **hypothetical**: it shows the arithmetic only. No approved AED
+rate exists, so in production AED is unavailable and 22.6 is never used.
+Total additional cost in INR:
 
-| Provider | USD | EUR | GBP | SGD | JPY (¥150,000) | AED | AUD | CAD |
+| Provider | USD | EUR | GBP | SGD | JPY (¥150,000) | AED (hypothetical) | AUD | CAD |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Provider B (`PROV_B`) | 1,162.00 | 1,260.00 | 1,470.00 | 868.00 | 1,155.00 | 316.40 | 756.00 | 854.00 |
 | Provider A (`PROV_A`) | 1,379.46 | 1,454.50 | 1,615.30 | 1,154.34 | 1,374.10 | 731.97 | 1,068.58 | 1,143.62 |
