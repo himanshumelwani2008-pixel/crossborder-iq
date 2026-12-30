@@ -157,8 +157,12 @@ def available_currencies(inr_rates: Mapping[str, Decimal]) -> tuple[str, ...]:
 
     ``SUPPORTED_CURRENCIES`` lists what the conversion logic handles; whether
     a currency can be quoted also needs a valid USD rate and a valid rate for
-    that currency. With the Data team's current FX files, for example, AED
-    is supported but not available, because none of them has an AED rate.
+    that currency in ``inr_rates``. This function only checks the rates it
+    is given. Choosing the source and approving each rate belongs to the
+    integration layer, with the Data team, and nothing is filled in from
+    elsewhere. With the current snapshot ``12_live_data/fx_latest.json``,
+    for example, EUR and AED are supported but not available: the snapshot
+    has no rate for either.
 
     Args:
         inr_rates: INR per 1 unit of each currency, as Decimals.
