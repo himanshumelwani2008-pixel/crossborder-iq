@@ -41,8 +41,10 @@ from backend.provider_configs import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CANONICAL_PATH = REPO_ROOT / "crossborder-iq-data" / "07_synthetic_demo_data" / "providers.json"
-#: SHA-256 of providers.json on the Data team's branch
-#: upload/crossborder-iq-2026-12-29 (commit 8e11df9), same path.
+#: SHA-256 of this repository's copy of providers.json, taken from branch
+#: upload/crossborder-iq-2026-12-29 (commit 8e11df9). Not yet compared with
+#: the official Data package; tests/test_route_quotes.py does that once
+#: CROSSBORDER_DATA_DIR points at the verified, extracted package.
 DATA_TEAM_SOURCE_SHA256 = "d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74"
 CURRENCIES = ("USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD")
 NON_USD = CURRENCIES[1:]

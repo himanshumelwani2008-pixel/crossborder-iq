@@ -404,13 +404,17 @@ the integration layer supplies.
 ### Canonical pricing: one source of truth
 
 - **Location:** `crossborder-iq-data/07_synthetic_demo_data/providers.json`.
-- **Provenance (verified):** the Data team's file, added byte for byte from
-  this repository's branch `upload/crossborder-iq-2026-12-29`, commit
-  `8e11df9eee885174e1a1b923484ed85db920d657`, same path. SHA-256
-  `d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74` (git
-  blob `06e650f8`) for both. A test fails if the copy here ever changes, so
-  any update is re-verified on purpose. When the Data branch is merged, git
-  sees the same file and there is still exactly one copy.
+- **Official source:** the Data package `CrossBorderIQ_Updated_2026-12-29_Updated.zip`
+  (see "Official Data package pin" below). The Data team confirms that
+  there is no separate Data branch or commit.
+- **Copy in this repository (not yet verified against the official ZIP):**
+  taken byte for byte from `crossborder-iq-data/07_synthetic_demo_data/providers.json`
+  on branch `upload/crossborder-iq-2026-12-29` (commit `8e11df9`, whose
+  message says it was uploaded from a ZIP of that name). SHA-256
+  `d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74`. A
+  test fails if this copy ever changes. Whether it equals the file in the
+  official package is checked by the package test below, once the ZIP is
+  available.
 - **No other copies.** `backend/provider_configs.py` contains no fee
   values. Other backend components must use `get_provider_configs` (or
   `load_canonical_pricing`) instead of keeping their own fee tables. The
@@ -509,9 +513,11 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
   prices** (the file itself says *"Made-up providers. Not real companies
   or real prices."*). No ids, names or fee values change, and no other
   currency's prices are reused.
-- **EUR has no authoritative current rate.** `fx_latest.json` (and
-  `fx_last_good.json`) contain no `EUR_INR`. Older dated files do contain
-  EUR, and they disagree slightly:
+- **EUR: no rate for the shared snapshot's observation date.** The shared
+  snapshot `12_live_data/fx_latest.json` is observed on **2026-12-28**
+  (every rate in it has `as_of` 2026-12-28), and it contains no `EUR_INR`;
+  neither does `fx_last_good.json`. The package's EUR values are both dated
+  **2026-12-24**, and they disagree slightly:
   - **99.3505**: `12_live_data/ecb_official_snapshot_2026-12-24.*`
     (status `CACHED`), `01_fx_rates/latest_rates_cache.json` (`cached`)
     and `latest_rates_fallback.json` (`fallback`). All are dated 2026-12-24
@@ -521,9 +527,13 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
     (`DATED_OFFLINE_REFERENCE_SNAPSHOT`, ECB via api.frankfurter.dev) and
     the 2026-12-24 row of `fx_inr_per_unit_daily.csv`.
 
-  The Data team has not confirmed which EUR source is authoritative for
-  integration, so none of these is used automatically. EUR is unavailable
-  until the integration layer supplies an approved EUR rate.
+  Neither matches the snapshot's 2026-12-28 observation date. Mixing ECB
+  observation dates within one quote (USD from 28 Dec, EUR from 24 Dec)
+  would be inconsistent, so neither value is used and no replacement is
+  invented. EUR stays unavailable until a verified, approved EUR rate from
+  the same ECB observation date as the shared snapshot is supplied.
+  `quote_invoice_routes` does not see dates, so keeping one observation
+  date per quote is the integration layer's rule.
 - **No approved AED rate exists.** Checked in every FX file on the Data
   branch (table below): none contains AED. AED figures appear only as
   synthetic per-row rates in `10_priority3_synthetic_data/` (generated from
@@ -538,7 +548,102 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
   calls an external service. A missing rate is an error; no rate is ever
   substituted.
 
-### Data team FX sources (branch `upload/crossborder-iq-2026-12-29`)
+### Official Data package pin
+
+Backend A and Backend C must use **one identical Data package**:
+
+| | |
+|---|---|
+| Archive | `CrossBorderIQ_Updated_2026-12-29_Updated.zip` |
+| Revision | 2026-12-29 |
+| SHA-256 | `ea3452d573e826e4c0fc4fb4793627ddf0de3355b6a6e7e0d90482067cb98922` |
+
+**Verification status:** **not yet verified by Backend A.** The ZIP was not
+present in Backend A's workspace (not in the repository, its branches or
+its releases). Its checksum has not been calculated here, and nothing in
+this document has been checked against it. The facts about Data files in
+this section come from the upload branch copy and must be re-confirmed
+against the verified package.
+
+1. **Verify before extracting.** Use only the archive with exactly this
+   name, and stop if the hash differs. Never substitute another archive.
+
+   ```bash
+   sha256sum CrossBorderIQ_Updated_2026-12-29_Updated.zip
+   ```
+
+   ```powershell
+   Get-FileHash .\CrossBorderIQ_Updated_2026-12-29_Updated.zip -Algorithm SHA256
+   ```
+
+   The output must be `ea3452d573e826e4c0fc4fb4793627ddf0de3355b6a6e7e0d90482067cb98922`
+   (PowerShell prints it in upper case; compare ignoring case).
+2. **Extract outside the repository**, so the package is never committed:
+
+   ```bash
+   mkdir -p ~/crossborder-data && unzip -q CrossBorderIQ_Updated_2026-12-29_Updated.zip -d ~/crossborder-data
+   ```
+
+   ```powershell
+   Expand-Archive .\CrossBorderIQ_Updated_2026-12-29_Updated.zip -DestinationPath $HOME\crossborder-data
+   ```
+
+   Do not edit the extracted files.
+3. **Run the dataset tests against it**, from the repository root.
+   `CROSSBORDER_DATA_DIR` is the extracted folder that directly contains
+   `07_synthetic_demo_data/`; if the archive has one top-level folder, use
+   that folder. `CROSSBORDER_DATA_ZIP` is the archive itself.
+
+   ```bash
+   CROSSBORDER_DATA_ZIP=/path/to/CrossBorderIQ_Updated_2026-12-29_Updated.zip \
+   CROSSBORDER_DATA_DIR=~/crossborder-data/<folder containing 07_synthetic_demo_data> \
+   python -m pytest tests/ -v
+   ```
+
+   ```powershell
+   $env:CROSSBORDER_DATA_ZIP = "C:\path\to\CrossBorderIQ_Updated_2026-12-29_Updated.zip"
+   $env:CROSSBORDER_DATA_DIR = "$HOME\crossborder-data\<folder containing 07_synthetic_demo_data>"
+   python -m pytest tests/ -v
+   ```
+
+   These variables enable the tests in `tests/test_route_quotes.py` that
+   need Data files:
+   - the archive's SHA-256 equals the pin
+   - the package's `providers.json` is byte-identical to the copy in this
+     repository
+   - the current FX snapshot rates and the coverage of all 5,500 invoices
+   - the historical 500-payment check
+
+   Without the variables, each of these tests is reported as **skipped**,
+   with the reason. A skipped run is not a verification.
+4. **Both teams use the same revision.** Backend A and Backend C each
+   verify the same checksum and run the same tests on the same extracted
+   revision. A new package revision needs a new pin here, agreed with the
+   Data team.
+
+### Backend C handoff
+
+1. Use only `CrossBorderIQ_Updated_2026-12-29_Updated.zip`, and verify its
+   SHA-256 against the pin above **before** extracting it.
+2. Use the same extracted revision as Backend A, and run the dataset tests
+   above against it.
+3. Do not copy provider prices or fee logic. Call
+   `quote_invoice_routes(invoice, inr_rates)` (and `available_currencies`)
+   from `backend/route_quotes.py`. The only pricing source is
+   `providers.json`, read by `backend/provider_configs.py`.
+4. Keep provider identities exactly as returned: `BANK` / `Bank wire`,
+   `PROV_A` / `Provider A`, `PROV_B` / `Provider B`, `PROV_C` / `Provider C`.
+5. Pass rates as INR per 1 unit, all from one approved snapshot with one
+   observation date (today `12_live_data/fx_latest.json`, 2026-12-28).
+   Leave out a currency that has no approved rate on that date.
+6. Return `"status": "unavailable"` results as they are (today EUR and AED,
+   `missing_rate`). Never fill in a rate.
+7. Map `ValueError` to HTTP 422 (see the integration example below).
+
+Backend C's own integration and tests are Backend C's to report. Nothing
+here says they have been done.
+
+### Data team FX sources (as seen on branch `upload/crossborder-iq-2026-12-29`; re-confirm against the verified package)
 
 All are **INR per 1 unit** of the foreign currency (stated in each file's
 `quote_convention`, or in `DATA_DICTIONARY.md` for the CSVs). JPY is per
@@ -771,9 +876,11 @@ all 500 match the Data team's FX cost, fees with GST, total cost and total
 debit to the paisa. This validates the calculation, not which rates are
 approved for new quotes today.
 
-`tests/test_route_quotes.py` runs both checks whenever the Data team's
-folders are present. Until their branch is merged, those tests are
-reported as skipped.
+`tests/test_route_quotes.py` runs both checks against the checksum-verified
+package via `CROSSBORDER_DATA_DIR` (see "Official Data package pin");
+without it they are reported as skipped. The counts above were computed on
+the upload branch copy and still need to be re-run on the verified
+package.
 
 The 5,000-payment set is an anomaly-detection set: its fees are generated
 with planted outliers, not taken from `providers.json`, so it checks

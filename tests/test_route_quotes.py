@@ -13,7 +13,9 @@ canonical providers.json.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
+import os
 import re
 from collections import Counter
 from dataclasses import FrozenInstanceError, fields
@@ -44,7 +46,20 @@ from backend.route_quotes import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DATA_ROOT = REPO_ROOT / "crossborder-iq-data"
+#: The official Data package pinned with the Data team (docs/cost_engine.md,
+#: section 18). Backend A and Backend C must use this identical archive.
+OFFICIAL_PACKAGE_NAME = "CrossBorderIQ_Updated_2026-12-29_Updated.zip"
+OFFICIAL_PACKAGE_SHA256 = "ea3452d573e826e4c0fc4fb4793627ddf0de3355b6a6e7e0d90482067cb98922"
+#: CROSSBORDER_DATA_ZIP: path to that archive. CROSSBORDER_DATA_DIR: the
+#: extracted folder that directly contains 07_synthetic_demo_data/. Without
+#: CROSSBORDER_DATA_DIR, a crossborder-iq-data/ folder in the repository is
+#: used if present (for example after merging the upload branch).
+PACKAGE_ZIP = os.environ.get("CROSSBORDER_DATA_ZIP")
+DATA_ROOT = (
+    Path(os.environ["CROSSBORDER_DATA_DIR"]).expanduser()
+    if os.environ.get("CROSSBORDER_DATA_DIR")
+    else REPO_ROOT / "crossborder-iq-data"
+)
 
 #: Illustrative rates, INR per 1 unit (JPY per 1 yen). Test fixtures only.
 RATES = {
@@ -420,8 +435,29 @@ FX_LATEST = DATA_ROOT / "12_live_data" / "fx_latest.json"
 DATASETS_PRESENT = all(p.is_file() for p in (P3_INVOICES, DEMO_INVOICES, DEMO_PAYMENTS, FX_LATEST))
 needs_datasets = pytest.mark.skipif(
     not DATASETS_PRESENT,
-    reason="Data team datasets not in this checkout (branch upload/crossborder-iq-2026-12-29 not merged yet)",
+    reason=(
+        f"Data files not found under {DATA_ROOT}: set CROSSBORDER_DATA_DIR to the extracted, "
+        f"checksum-verified {OFFICIAL_PACKAGE_NAME}"
+    ),
 )
+
+
+class TestOfficialDataPackage:
+    @pytest.mark.skipif(not PACKAGE_ZIP, reason=f"CROSSBORDER_DATA_ZIP not set (path to {OFFICIAL_PACKAGE_NAME})")
+    def test_archive_matches_official_pin(self) -> None:
+        archive = Path(str(PACKAGE_ZIP)).expanduser()
+        assert archive.name == OFFICIAL_PACKAGE_NAME, "never substitute another archive"
+        digest = hashlib.sha256()
+        with archive.open("rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(block)
+        assert digest.hexdigest() == OFFICIAL_PACKAGE_SHA256
+
+    @needs_datasets
+    def test_package_providers_json_is_this_repository_copy(self) -> None:
+        packaged = DATA_ROOT / "07_synthetic_demo_data" / "providers.json"
+        repo_copy = REPO_ROOT / "crossborder-iq-data" / "07_synthetic_demo_data" / "providers.json"
+        assert packaged.read_bytes() == repo_copy.read_bytes()
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:

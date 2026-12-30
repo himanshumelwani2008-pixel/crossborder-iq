@@ -87,6 +87,13 @@ Main features:
   or invalid rate. `.to_dict()` gives a JSON-safe response.
 - **Ownership**: the Data team owns provider ids, names and seed records;
   Backend A owns pricing logic and values; Backend C exposes the API.
+- **Official Data package**: Backend A and Backend C must both use
+  `CrossBorderIQ_Updated_2026-12-29_Updated.zip`, with SHA-256
+  `ea3452d573e826e4c0fc4fb4793627ddf0de3355b6a6e7e0d90482067cb98922`
+  (revision 2026-12-29). Backend A has not verified it yet: the archive is
+  not in this repository. See `docs/cost_engine.md`, section 18, "Official
+  Data package pin" and "Backend C handoff", for the verification,
+  extraction and dataset-test steps.
 
 ```python
 from backend.cost_engine import compare_routes
