@@ -66,20 +66,25 @@ Main features:
   configurations raise `ValueError` with a plain message.
 - **Ready for integration**: plain Python with no web framework, database or
   network calls. Provider configurations and the mid-market rate are inputs.
+- **Multi-currency provider configurations**: `get_provider_configs(currency)`
+  returns the four synthetic providers for USD, EUR, GBP or SGD, with fees in
+  that currency. The same nominal fees are used in every currency; this is a
+  prototype assumption, not real pricing.
 
 ```python
 from backend.cost_engine import compare_routes
 from backend.cost_models import Invoice, ProviderConfig
+from backend.provider_configs import get_provider_configs
 ```
 
 Run its tests from the repository root:
 
 ```bash
-python -m pytest tests/test_cost_engine.py -v
+python -m pytest tests/test_cost_engine.py tests/test_provider_configs.py -v
 ```
 
-See [docs/cost_engine.md](docs/cost_engine.md) for formulas, worked examples
-and the Backend C integration guide.
+See [docs/cost_engine.md](docs/cost_engine.md) for formulas, worked examples,
+the multi-currency configurations and the Backend C integration guide.
 
 ### Backend A – Arrival Estimator (Module 2)
 
