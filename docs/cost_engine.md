@@ -7,8 +7,10 @@
 
 Code: `backend/cost_models.py`, `backend/cost_engine.py`,
 `backend/provider_configs.py` (provider configurations from the canonical
-pricing file, section 18)
-Tests: `tests/test_cost_engine.py`, `tests/test_provider_configs.py`
+pricing file, section 18), `backend/route_quotes.py` (quotes with provider
+ids for Backend C, section 18)
+Tests: `tests/test_cost_engine.py`, `tests/test_provider_configs.py`,
+`tests/test_route_quotes.py`
 
 ---
 
@@ -161,7 +163,7 @@ tax_rate = Decimal("0.18")        # 18%
 
 The provider list and the rate are **inputs**: the engine contains no
 provider prices and fetches no exchange rates. Provider configurations for
-USD, EUR, GBP, SGD and JPY invoices come from the canonical pricing file through
+USD, EUR, GBP, SGD, JPY, AED, AUD and CAD invoices come from the canonical pricing file through
 `backend/provider_configs.py` (section 18).
 
 ## 10. Output format
@@ -297,8 +299,9 @@ Notes for Backend C:
 - The provider list and the mid-market rate come from the data teammate's
   dataset. The tax rate is a project setting.
 - **Provider list**: build it with `get_provider_configs` from the
-  canonical pricing file, which also converts USD fees for EUR, GBP, SGD and JPY
-  invoices. See section 18 for a full example.
+  canonical pricing file, which also converts USD fees for the other seven
+  supported currencies; or call `quote_invoice_routes`, which does all of
+  it and adds provider ids. See section 18.
 
 ## 15. Worked example: USD 12,000 at ₹83, 18% tax
 
@@ -345,7 +348,7 @@ calculates rather than assuming.
 - **Same-currency fees.** `F` and `I` must be in the invoice currency.
   Fees in another currency (for example a USD fee on a EUR invoice) are
   rejected rather than converted.
-- **Canonical fees are in USD.** For EUR, GBP, SGD and JPY invoices the fixed
+- **Canonical fees are in USD.** For EUR, GBP, SGD, JPY, AED, AUD and CAD invoices the fixed
   and intermediary fees are converted from USD with the supplied rates
   (section 18). Providers that really charge in the local currency would need
   currency-specific prices in the canonical file.
@@ -368,12 +371,16 @@ calculates rather than assuming.
 
 ## 18. Provider configurations: canonical pricing and currency conversion
 
-Code: `backend/provider_configs.py` · Tests: `tests/test_provider_configs.py`
+Code: `backend/provider_configs.py`, `backend/route_quotes.py` · Tests:
+`tests/test_provider_configs.py`, `tests/test_route_quotes.py`
 
 ```
-providers.json  →  load_canonical_pricing()  →  get_provider_configs()  →  compare_routes()
-(canonical, USD)   (validated, unchanged)       (fees in invoice currency)  (engine, unchanged)
+providers.json → load_canonical_pricing() → get_provider_configs() → compare_routes() → quote_invoice_routes()
+(Data team,      (validated, unchanged)      (fees in invoice        (engine,            (adds provider_id,
+ USD fees)                                    currency)               unchanged)          available/unavailable)
 ```
+
+Supported invoice currencies: **USD, EUR, GBP, SGD, JPY, AED, AUD, CAD**.
 
 ### Canonical pricing: one source of truth
 
@@ -397,9 +404,10 @@ providers.json  →  load_canonical_pricing()  →  get_provider_configs()  → 
   "w"), `Provider A`, `Provider B`, `Provider C`. They appear unchanged in
   `ProviderConfig.provider_name`, `CostQuote.provider_name` and
   `cheapest_provider` / `most_expensive_provider`, so API responses show
-  the same text. Use `provider_id` (`BANK`, `PROV_A`, ...) as the stable key
-  when joining with the Data team's payments; it is not yet passed through
-  the cost engine (see open decisions below).
+  the same text. `provider_id` (`BANK`, `PROV_A`, `PROV_B`, `PROV_C`) is
+  the stable key; `quote_invoice_routes` returns it beside every quote.
+  Ids and names are read exactly as written: never trimmed, renamed or
+  invented.
 
 Schema (fields read by `load_canonical_pricing`):
 
@@ -458,8 +466,9 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
 - **Rates required:**
   - USD invoice: `usd_inr_rate` only. `invoice_inr_rate` may be left out;
     if given it must equal `usd_inr_rate`.
-  - EUR, GBP, SGD or JPY invoice: `usd_inr_rate` and `invoice_inr_rate`
-    (INR per 1 EUR, GBP, SGD or yen).
+  - Any other supported invoice: `usd_inr_rate` and `invoice_inr_rate`
+    (INR per 1 EUR, GBP, SGD, yen, dirham, Australian dollar or Canadian
+    dollar).
 - **JPY:** the rate is INR per **1 yen** (about 0.57), not per 100 yen. A
   per-100-yen figure (about 57) would be accepted as a valid number and give
   fees 100 times too small, so the integration layer must pass per-unit
@@ -471,7 +480,18 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
   by `r` in the engine gives exactly that. Checked on all 500 of their
   synthetic payments (USD 144, EUR 108, JPY 88, SGD 81, GBP 79) with their
   own per-row rates: every one matches their FX cost, fees with GST, total
-  cost and total debit to the paisa. Eight of those rows are kept as tests.
+  cost and total debit to the paisa. Eight rows are kept as fixed tests, and
+  the full 500-row check runs whenever the Data team's folder is present.
+- **AED, AUD and CAD** use the same USD fees and the same conversion. This
+  is the documented synthetic assumption: `providers.json` states each
+  provider's fees once, in USD, with no per-currency prices or exclusions,
+  and the Data team's 5,000-payment dataset sends payments through all four
+  providers in all eight currencies. No other currency's prices are reused.
+- **No approved AED rate exists yet.** None of the Data team's FX files
+  (`01_fx_rates/fx_inr_per_unit_daily.csv`, `12_live_data/` snapshots)
+  include AED, so AED quotes are **unavailable** until the integration layer
+  supplies an AED/INR rate. No rate is derived (for example from the USD
+  peg).
 - **Rates come from the Data/integration layer** (for example the Data
   team's `USD_INR` and `EUR_INR` values, which use the same "INR per 1 unit"
   convention). Nothing here, and nothing in the cost engine, fetches rates or
@@ -487,19 +507,37 @@ load_canonical_pricing(path: str | Path | None = None) -> CanonicalPricing
 convert_usd_fee(fee_usd: Decimal, usd_inr_rate: Decimal, invoice_inr_rate: Decimal) -> Decimal
 
 get_provider_configs(
-    currency: str,                           # "USD", "EUR", "GBP", "SGD" or "JPY"
+    currency: str,                           # one of the eight supported codes
     *,
     usd_inr_rate: Decimal,                   # INR per 1 USD
     invoice_inr_rate: Decimal | None = None, # INR per 1 unit of currency
     pricing: CanonicalPricing | None = None, # default: the canonical file
 ) -> list[ProviderConfig]
+
+# backend/route_quotes.py — the Backend C entry point
+quote_invoice_routes(
+    invoice: Invoice,
+    inr_rates: Mapping[str, Decimal],        # INR per 1 unit, e.g. {"USD": Decimal("83"), "AUD": Decimal("54")}
+    *,
+    pricing: CanonicalPricing | None = None,
+) -> RouteQuotes
+# RouteQuotes(invoice_id, invoice_currency, status, quotes: tuple[ProviderQuote, ...],
+#             cheapest_provider_id, most_expensive_provider_id, unavailable_reason, message)
+# ProviderQuote(provider_id, provider_name, quote: CostQuote)
+# RouteQuotes.to_dict() -> JSON-safe dict (Decimals as text)
 ```
 
-The cost engine's functions, `ProviderConfig` and `CostQuote` are unchanged.
+The cost engine's functions, `ProviderConfig`, `CostQuote` and
+`CostComparison` are unchanged: provider ids are added beside the engine's
+quotes, not inside them.
 
 ### Errors
 
-Every problem raises `ValueError` with a plain message, for example:
+`load_canonical_pricing` and `get_provider_configs` raise `ValueError` with
+a plain message. `quote_invoice_routes` raises `ValueError` only for an
+invalid invoice, rate mapping or pricing file; an unsupported currency or a
+missing or invalid rate gives an **unavailable** result instead (table
+below). Messages, for example:
 
 | Problem | Message (start) |
 |---|---|
@@ -510,19 +548,45 @@ Every problem raises `ValueError` with a plain message, for example:
 | Negative fee, or a rate of 1 or more | `… cannot be negative …` / `… must be a decimal below 1 …` |
 | Repeated id or name | `providers.json: duplicate provider name 'provider a'.` |
 | `"eur"` or `"EURO"` | `currency must be a three-letter uppercase currency code …` |
-| `"AED"`, `"AUD"`, `"CAD"`, ... | `Unsupported currency 'AED'. Supported currencies: USD, EUR, GBP, SGD, JPY.` |
+| `"CNY"`, `"CHF"`, ... | `Unsupported currency 'CNY'. Supported currencies: USD, EUR, GBP, SGD, JPY, AED, AUD, CAD.` |
+| id with spaces, or text with leading/trailing spaces | `… provider_id must use only letters, digits …` / `… has leading or trailing spaces …` |
 | Rate missing | `EUR/INR rate is missing (INR per 1 unit, as a Decimal).` |
 | Rate 0, negative, NaN, Infinity | `USD/INR rate must be greater than zero …` / `… must be a finite number …` |
 | Rate as float, int or text | `USD/INR rate must be a Decimal such as Decimal('83'), got float.` |
 
-### API currency contract
+### API contract for Backend C
 
-| Currency | Supported | Rates needed (INR per 1 unit) |
-|---|---|---|
-| USD | Yes, no conversion | USD |
-| EUR, GBP, SGD, JPY | Yes, fees converted from USD | USD and the invoice currency |
-| Anything else (AED, AUD, CAD, CNY, INR, ...) | No: `ValueError` "Unsupported currency" | – |
-| Lower case or malformed (`"jpy"`, `"EURO"`) | No: `ValueError` "three-letter uppercase" | – |
+`quote_invoice_routes(invoice, inr_rates)` is the one call Backend C needs.
+`RouteQuotes.to_dict()` gives:
+
+```json
+{
+  "invoice_id": "INV-9", "invoice_currency": "EUR", "status": "available",
+  "unavailable_reason": null, "message": null,
+  "cheapest_provider_id": "PROV_B", "most_expensive_provider_id": "BANK",
+  "quotes": [
+    {"provider_id": "PROV_B", "provider_name": "Provider B", "invoice_amount": "1000",
+     "invoice_currency": "EUR", "mid_market_rate": "90", "...": "every CostQuote field",
+     "total_additional_cost_inr": "1260.00", "total_rupee_outlay": "91260.00",
+     "true_cost_percentage": "1.4000"}
+  ]
+}
+```
+
+| Situation | Result |
+|---|---|
+| USD invoice with a USD rate | `available`, no fee conversion |
+| EUR, GBP, SGD, JPY, AED, AUD or CAD with USD and invoice-currency rates | `available`, fixed and intermediary fees converted |
+| Any other currency (CNY, CHF, ...) | `unavailable`, `unsupported_currency` |
+| USD or invoice-currency rate missing (or `None`) | `unavailable`, `missing_rate` |
+| Rate zero, negative, NaN, Infinity, or not a `Decimal` | `unavailable`, `invalid_rate` |
+| Invoice invalid: empty id, amount ≤ 0, lower-case or INR currency | `ValueError` (bad request) |
+| Pricing file missing or invalid | `ValueError` (server configuration error) |
+
+- Show `provider_name` to users; store and join on `provider_id`.
+- Amounts are strings, so they stay exact in JSON.
+- Quotes are ranked by unrounded cost, cheapest first, exactly as
+  `compare_routes` ranks them. The same input always gives the same output.
 
 Invoice currencies in the Data team's datasets (branch
 `upload/crossborder-iq-2026-12-29`), all upper-case three-letter codes:
@@ -530,42 +594,53 @@ Invoice currencies in the Data team's datasets (branch
 | Dataset | Rows | Currencies | All supported? |
 |---|---:|---|---|
 | `07_synthetic_demo_data/invoices.csv` | 500 | USD 144, EUR 108, JPY 88, SGD 81, GBP 79 | **Yes** |
-| `10_priority3_synthetic_data/priority3_invoices.csv` | 5,000 | GBP 672, SGD 675, AED 631, EUR 629, USD 613, AUD 611, CAD 591, JPY 578 | **No**: 1,833 invoices in AED, AUD or CAD are rejected |
+| `10_priority3_synthetic_data/priority3_invoices.csv` | 5,000 | SGD 675, GBP 672, AED 631, EUR 629, USD 613, AUD 611, CAD 591, JPY 578 | **Yes**, all eight |
 
-### Ownership and open decisions
+All 5,500 invoices were quoted with the Data team's 24 Dec 2026 ECB snapshot
+(`12_live_data/ecb_official_snapshot_2026-12-24.csv`): 4,869 got four
+quotes each, and all 631 AED invoices came back `unavailable` /
+`missing_rate`, because that snapshot has no AED rate. No row was skipped.
+`tests/test_route_quotes.py` repeats this check, and the 500-payment cost
+match, whenever the Data team's folders are present; until their branch is
+merged, those two tests are reported as skipped.
 
-| Area | Owner | Basis |
-|---|---|---|
-| Pricing logic and currency conversion | Backend A | Confirmed team decision; README "Team responsibilities": Backend A = payment cost calculation |
-| Pricing values (fees, markups, tax rate) | Backend A, changes coordinated with the Data team | Confirmed team decision |
-| `providers.json` file itself (seed record) | **Open** | Prepared by the Data team in their pack; read by Backend A |
-| Provider identity and naming (`provider_id`, `name`) | **Open** | Spelling `Bank wire` set by team instruction; no written owner |
-| API-facing provider representation | **Open** | Backend C's notes (`docs/backend_c.md` on its unmerged branch) say Backend C owns the FastAPI app; no provider response format is agreed |
+The 5,000-payment set is an anomaly-detection set: its fees are generated
+with planted outliers, not taken from `providers.json`, so it checks
+coverage, not cost values. Costs are checked against the 500 demo payments.
 
-Open decisions for the team:
+### Ownership
 
-1. Who owns provider identity and the `providers.json` seed record, and who
-   approves changes to it. The file also holds settlement fields
-   (`settle_min_days`, `settle_max_days`, `cutoff_ist`) that nothing in
-   Backend A reads yet.
-2. Whether AED, AUD and CAD (priority3 dataset) need support. Each would
-   only need its INR rate and adding the code to `SUPPORTED_CURRENCIES`.
-3. Whether API responses should carry `provider_id` as well as the name.
-   `CostQuote` has only `provider_name`; adding an id would change Module 1's
-   interface, so it was not done here.
+| Area | Owner |
+|---|---|
+| Provider identity (`provider_id`, `name`) and seed records (`providers.json` entries) | **Data team** |
+| Pricing logic, currency conversion and pricing values (fees, markups, tax rate) | **Backend A**, coordinating changes with the Data team |
+| API exposing `provider_id` and `provider_name` | **Backend C**, consuming `quote_invoice_routes` |
+| Display of provider information | **Frontend**, from Backend C's API |
+
+Because both identity and pricing values live in one file, a pricing change
+is a change to the Data team's file: Backend A proposes it through a pull
+request that the Data team reviews. Backend A never edits ids or names. If
+pricing ever needs fields the file lacks (for example per-currency fees),
+they would be added there the same way, keeping the current fields so
+existing readers still work.
 
 ### Worked examples: 1,000 units (¥150,000), 18% tax
 
-Illustrative rates (test fixtures, **not live rates**): ₹83 per USD, ₹90
-per EUR, ₹105 per GBP, ₹62 per SGD, ₹0.55 per JPY. Total additional cost in
-INR:
+Illustrative rates (test fixtures, **not live rates**), INR per 1 unit:
+USD 83, EUR 90, GBP 105, SGD 62, JPY 0.55, AED 22.6, AUD 54, CAD 61. Total
+additional cost in INR:
 
-| Provider | USD 1,000 @ 83 | EUR 1,000 @ 90 | GBP 1,000 @ 105 | SGD 1,000 @ 62 | JPY 150,000 @ 0.55 |
-|---|---:|---:|---:|---:|---:|
-| Provider B (cheapest) | 1,162.00 | 1,260.00 | 1,470.00 | 868.00 | 1,155.00 |
-| Provider A | 1,379.46 | 1,454.50 | 1,615.30 | 1,154.34 | 1,374.10 |
-| Provider C | 4,445.48 | 4,490.00 | 4,585.40 | 4,311.92 | 4,442.30 |
-| Bank wire (most expensive) | 5,019.84 | 5,154.10 | 5,441.80 | 4,617.06 | 5,010.25 |
+| Provider | USD | EUR | GBP | SGD | JPY (¥150,000) | AED | AUD | CAD |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Provider B (`PROV_B`) | 1,162.00 | 1,260.00 | 1,470.00 | 868.00 | 1,155.00 | 316.40 | 756.00 | 854.00 |
+| Provider A (`PROV_A`) | 1,379.46 | 1,454.50 | 1,615.30 | 1,154.34 | 1,374.10 | 731.97 | 1,068.58 | 1,143.62 |
+| Provider C (`PROV_C`) | 4,445.48 | 4,490.00 | 4,585.40 | 4,311.92 | 4,442.30 | **4,061.34** | 4,261.04 | 4,305.56 |
+| Bank wire (`BANK`) | 5,019.84 | 5,154.10 | 5,441.80 | 4,617.06 | 5,010.25 | 3,861.37 | 4,463.62 | 4,597.88 |
+
+Provider B is cheapest everywhere. Bank wire is the most expensive except
+for AED 1,000 (worth only ₹22,600). On so small an invoice the flat fees
+dominate: Provider C charges USD 40 in fixed and intermediary fees against
+Bank wire's USD 35, and Bank wire's higher FX markup adds little.
 
 Bank wire in EUR, in full (fees converted: EUR 13.8333… fixed, EUR
 18.4444… intermediary):
@@ -597,57 +672,41 @@ intermediary):
 
 `total_rupee_outlay = invoice_amount × mid_market_rate +
 total_additional_cost_inr`, rounded to 2 places with `ROUND_HALF_UP`. All
-20 provider-and-currency results are checked in
+32 provider-and-currency results (8 currencies × 4 providers) are checked in
 `tests/test_provider_configs.py` against values worked out separately with
 exact fractions.
 
 ### Backend C integration example
 
 ```python
-from dataclasses import asdict
 from decimal import Decimal
 from typing import Any
 
-from backend.cost_engine import compare_routes
 from backend.cost_models import Invoice
-from backend.provider_configs import get_provider_configs, load_canonical_pricing
+from backend.route_quotes import quote_invoice_routes
 
 
 def cost_comparison(invoice_data: dict[str, Any], inr_rates: dict[str, str]) -> dict[str, Any]:
-    """Compare routes for one invoice; raises ValueError for bad input.
+    """Quote every provider for one invoice, as a JSON-safe dict.
 
     inr_rates: INR per 1 unit of each currency, as text, from the
     Data/integration layer, e.g. {"USD": "83", "EUR": "90", "JPY": "0.55"}.
+    Raises ValueError for a bad request (invalid invoice or rate text).
     """
-    def rate(code: str) -> Decimal:
-        if code not in inr_rates:                       # never guess a rate
-            raise ValueError(f"{code}/INR rate is missing (INR per 1 {code}).")
-        return Decimal(inr_rates[code])
-
-    currency = invoice_data["currency"]                 # "USD", "EUR", "GBP", "SGD" or "JPY"
-    pricing = load_canonical_pricing()                  # the one pricing source
-    providers = get_provider_configs(
-        currency,
-        usd_inr_rate=rate("USD"),
-        invoice_inr_rate=rate(currency),
-        pricing=pricing,
-    )
-    invoice = Invoice(
-        invoice_id=str(invoice_data["invoice_id"]),
-        amount=Decimal(str(invoice_data["amount"])),
-        currency=currency,
-    )
-    comparison = compare_routes(invoice, providers, rate(currency), pricing.tax_rate)
-
-    def as_text(value: object) -> object:              # keep Decimals exact in JSON
-        return str(value) if isinstance(value, Decimal) else value
-
-    result = {k: as_text(v) for k, v in asdict(comparison).items() if k != "quotes"}
-    result["quotes"] = [{k: as_text(v) for k, v in asdict(q).items()} for q in comparison.quotes]
-    return result
+    try:
+        invoice = Invoice(
+            invoice_id=str(invoice_data["invoice_id"]),
+            amount=Decimal(str(invoice_data["amount"])),
+            currency=str(invoice_data["currency"]),
+        )
+        rates = {code: Decimal(text) for code, text in inr_rates.items()}
+    except ArithmeticError:  # decimal.InvalidOperation for text like "eighty"
+        raise ValueError("amount and rates must be decimal text such as '83'.") from None
+    return quote_invoice_routes(invoice, rates).to_dict()
 ```
 
-Catch `ValueError` and return it as an HTTP 400/422, as in section 14. A
-missing rate is reported (for example `EUR/INR rate is missing`) before any
-cost is calculated. The same `rate(currency)` is used for the conversion and
-as the engine's `mid_market_rate`, so the two can never disagree.
+- Return the dict as the response body. `"status": "unavailable"` is a
+  valid answer (for example no AED rate yet), so it can go back with HTTP
+  200 and the `message`; the choice is Backend C's.
+- Catch `ValueError` and return HTTP 422 with its message, as in section 14.
+- Each quote has `provider_id` for storage and `provider_name` for display.

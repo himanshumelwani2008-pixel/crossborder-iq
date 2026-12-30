@@ -1,0 +1,228 @@
+"""Route quotes for one invoice, with provider ids, for Backend C (Backend A).
+
+This is the integration layer between Backend A and the API::
+
+    providers.json -> get_provider_configs() -> compare_routes() -> quote_invoice_routes()
+                      (fees in invoice currency)  (unchanged engine)  (adds provider_id, status)
+
+``quote_invoice_routes`` prices one invoice with every canonical provider
+and returns a ``RouteQuotes``:
+
+* ``status == "available"``: one ``ProviderQuote`` per provider, ranked
+  cheapest first, each with ``provider_id`` (from the canonical file) and
+  ``provider_name`` (display name, such as ``"Bank wire"``) beside the
+  unchanged ``CostQuote``.
+* ``status == "unavailable"``: no quotes, and ``unavailable_reason`` says
+  why: ``"unsupported_currency"``, ``"missing_rate"`` or ``"invalid_rate"``,
+  with a plain ``message``. No rate or price is ever substituted.
+
+An invoice that is itself invalid (empty id, amount not above zero,
+malformed currency code) is a bad request, not an unavailable quote:
+``ValueError`` is raised, as in the cost engine. So is an invalid pricing
+file.
+
+Rates are passed in by the caller (the Data/integration layer) as INR per 1
+unit of each currency; nothing here fetches rates or calls any service. The
+cost engine, ``ProviderConfig`` and ``CostQuote`` are unchanged.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from decimal import Decimal
+from typing import Optional
+
+from backend.cost_engine import compare_routes, validate_invoice
+from backend.cost_models import CostQuote, Invoice
+from backend.provider_configs import (
+    CANONICAL_FEE_CURRENCY,
+    SUPPORTED_CURRENCIES,
+    CanonicalPricing,
+    get_provider_configs,
+    load_canonical_pricing,
+)
+
+__all__ = [
+    "AVAILABLE",
+    "UNAVAILABLE",
+    "UNSUPPORTED_CURRENCY",
+    "MISSING_RATE",
+    "INVALID_RATE",
+    "ProviderQuote",
+    "RouteQuotes",
+    "quote_invoice_routes",
+]
+
+AVAILABLE = "available"
+UNAVAILABLE = "unavailable"
+#: Reasons a quote can be unavailable.
+UNSUPPORTED_CURRENCY = "unsupported_currency"
+MISSING_RATE = "missing_rate"
+INVALID_RATE = "invalid_rate"
+
+
+@dataclass(frozen=True)
+class ProviderQuote:
+    """One provider's quote with its canonical identity.
+
+    Attributes:
+        provider_id: Stable id from providers.json, such as ``"BANK"``.
+        provider_name: Display name from providers.json, such as
+            ``"Bank wire"``. Always equal to ``quote.provider_name``.
+        quote: The cost engine's unchanged quote.
+    """
+
+    provider_id: str
+    provider_name: str
+    quote: CostQuote
+
+
+@dataclass(frozen=True)
+class RouteQuotes:
+    """Every provider's quote for one invoice, or why there are none.
+
+    Attributes:
+        invoice_id: The invoice's id.
+        invoice_currency: The invoice's currency code.
+        status: ``"available"`` or ``"unavailable"``.
+        quotes: Ranked cheapest first; empty when unavailable.
+        cheapest_provider_id: Id of the first quote, or None.
+        most_expensive_provider_id: Id of the last quote, or None.
+        unavailable_reason: ``"unsupported_currency"``, ``"missing_rate"`` or
+            ``"invalid_rate"`` when unavailable, otherwise None.
+        message: Plain explanation when unavailable, otherwise None.
+    """
+
+    invoice_id: str
+    invoice_currency: str
+    status: str
+    quotes: tuple[ProviderQuote, ...] = ()
+    cheapest_provider_id: Optional[str] = None
+    most_expensive_provider_id: Optional[str] = None
+    unavailable_reason: Optional[str] = None
+    message: Optional[str] = None
+
+    def to_dict(self) -> dict[str, object]:
+        """Return a JSON-safe dict for an API response.
+
+        Decimals become strings (``"1245.00"``) so no precision is lost.
+        Each quote has ``provider_id`` and ``provider_name`` first, then every
+        ``CostQuote`` field.
+        """
+        quotes: list[dict[str, object]] = []
+        for item in self.quotes:
+            row: dict[str, object] = {"provider_id": item.provider_id}
+            row.update({key: _json_value(value) for key, value in asdict(item.quote).items()})
+            quotes.append(row)
+        return {
+            "invoice_id": self.invoice_id,
+            "invoice_currency": self.invoice_currency,
+            "status": self.status,
+            "unavailable_reason": self.unavailable_reason,
+            "message": self.message,
+            "cheapest_provider_id": self.cheapest_provider_id,
+            "most_expensive_provider_id": self.most_expensive_provider_id,
+            "quotes": quotes,
+        }
+
+
+def _json_value(value: object) -> object:
+    return str(value) if isinstance(value, Decimal) else value
+
+
+def _rate_problem(inr_rates: Mapping[str, object], code: str) -> Optional[tuple[str, str]]:
+    """Return (reason, message) if the rate for ``code`` is unusable, else None."""
+    if code not in inr_rates or inr_rates[code] is None:
+        return MISSING_RATE, f"{code}/INR rate is missing (INR per 1 {code}); no rate is assumed."
+    value = inr_rates[code]
+    if not isinstance(value, Decimal):
+        return INVALID_RATE, (
+            f"{code}/INR rate must be a Decimal such as Decimal('83'), "
+            f"got {type(value).__name__}."
+        )
+    if not value.is_finite() or value <= 0:
+        return INVALID_RATE, f"{code}/INR rate must be a finite number above zero, got {value}."
+    return None
+
+
+def quote_invoice_routes(
+    invoice: Invoice,
+    inr_rates: Mapping[str, Decimal],
+    *,
+    pricing: Optional[CanonicalPricing] = None,
+) -> RouteQuotes:
+    """Quote every canonical provider for ``invoice``.
+
+    Args:
+        invoice: The invoice to price (``Invoice`` from ``backend.cost_models``).
+        inr_rates: INR per 1 unit of each currency, as Decimals, from the
+            Data/integration layer, for example
+            ``{"USD": Decimal("83"), "JPY": Decimal("0.55")}``. USD is always
+            needed (the canonical fees are in USD); the invoice currency's
+            rate is needed too and is used as the ``mid_market_rate``. JPY is
+            per 1 yen, not per 100 yen. Other entries are ignored.
+        pricing: Canonical pricing. Defaults to ``load_canonical_pricing()``.
+
+    Returns:
+        A ``RouteQuotes``: available with ranked quotes, or unavailable with a
+        reason and message.
+
+    Raises:
+        ValueError: If the invoice is invalid, ``inr_rates`` is not a mapping,
+            ``pricing`` is not a ``CanonicalPricing``, or the pricing file is
+            invalid.
+    """
+    validate_invoice(invoice)
+    if not isinstance(inr_rates, Mapping):
+        raise ValueError(
+            "inr_rates must be a mapping of currency code to Decimal, "
+            f"got {type(inr_rates).__name__}."
+        )
+    if pricing is None:
+        pricing = load_canonical_pricing()
+    elif not isinstance(pricing, CanonicalPricing):
+        raise ValueError("pricing must be a CanonicalPricing from load_canonical_pricing().")
+
+    currency = invoice.currency
+
+    def unavailable(reason: str, message: str) -> RouteQuotes:
+        return RouteQuotes(
+            invoice_id=invoice.invoice_id,
+            invoice_currency=currency,
+            status=UNAVAILABLE,
+            unavailable_reason=reason,
+            message=message,
+        )
+
+    if currency not in SUPPORTED_CURRENCIES:
+        return unavailable(
+            UNSUPPORTED_CURRENCY,
+            f"Unsupported currency {currency!r}. Supported currencies: "
+            f"{', '.join(SUPPORTED_CURRENCIES)}.",
+        )
+    for code in dict.fromkeys((CANONICAL_FEE_CURRENCY, currency)):  # USD first, no repeats
+        problem = _rate_problem(inr_rates, code)
+        if problem is not None:
+            return unavailable(*problem)
+
+    usd_rate = inr_rates[CANONICAL_FEE_CURRENCY]
+    invoice_rate = inr_rates[currency]
+    configs = get_provider_configs(
+        currency, usd_inr_rate=usd_rate, invoice_inr_rate=invoice_rate, pricing=pricing
+    )
+    comparison = compare_routes(invoice, configs, invoice_rate, pricing.tax_rate)
+
+    ids = {provider.provider_name: provider.provider_id for provider in pricing.providers}
+    quotes = tuple(
+        ProviderQuote(ids[quote.provider_name], quote.provider_name, quote)
+        for quote in comparison.quotes
+    )
+    return RouteQuotes(
+        invoice_id=invoice.invoice_id,
+        invoice_currency=currency,
+        status=AVAILABLE,
+        quotes=quotes,
+        cheapest_provider_id=quotes[0].provider_id,
+        most_expensive_provider_id=quotes[-1].provider_id,
+    )

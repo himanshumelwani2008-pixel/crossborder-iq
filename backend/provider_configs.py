@@ -24,6 +24,10 @@ amounts, and are passed through unchanged. USD invoices need no conversion.
 Converted fees are not rounded (50 significant digits); the cost engine
 rounds each INR result once, as usual.
 
+**Ownership.** The Data team owns provider identity (``provider_id``,
+``name``) and the seed records; Backend A owns the pricing logic and the
+pricing values. This module never renames, re-ids or adds providers.
+
 **Synthetic data.** All providers and fees are made-up prototype values,
 not real provider pricing. Exchange rates are inputs from the
 Data/integration layer: nothing here fetches rates or calls any external
@@ -68,12 +72,16 @@ DEFAULT_PROVIDERS_PATH = (
 )
 
 #: Invoice currencies that get_provider_configs supports.
-SUPPORTED_CURRENCIES: tuple[str, ...] = ("USD", "EUR", "GBP", "SGD", "JPY")
+SUPPORTED_CURRENCIES: tuple[str, ...] = (
+    "USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD",
+)
 
 #: The currency of the canonical fixed and intermediary fees.
 CANONICAL_FEE_CURRENCY = "USD"
 
 _CURRENCY_CODE = re.compile(r"[A-Z]{3}")
+# A stable machine identifier: letters, digits, "_", "-" or "." with no spaces.
+_PROVIDER_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 # Same working precision and standard settings as the cost engine.
 _CONTEXT = Context(
     prec=50,
@@ -170,12 +178,18 @@ def _rate_below_one(record: dict[str, object], key: str, where: str) -> Decimal:
 
 
 def _text(record: dict[str, object], key: str, where: str) -> str:
+    """Return identity text exactly as written; never trimmed or altered."""
     if key not in record:
         raise ValueError(f"{where}: missing required field {key!r}.")
     value = record[key]
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{where}: {key} must be non-empty text, got {value!r}.")
-    return value.strip()
+    if value != value.strip():
+        raise ValueError(
+            f"{where}: {key} has leading or trailing spaces: {value!r}. "
+            "Provider identity is used exactly as written, so fix it in the file."
+        )
+    return value
 
 
 def load_canonical_pricing(
@@ -186,8 +200,10 @@ def load_canonical_pricing(
     Required fields: top-level ``gst_rate_on_fees`` and ``providers``; per
     provider ``provider_id``, ``name``, ``fx_markup``, ``fixed_fee_usd``,
     ``percentage_fee`` and ``intermediary_charge_usd``. Other fields (such
-    as ``note`` or the settlement fields used for arrival estimates) are
-    allowed and ignored here. Numbers are read as exact ``Decimal`` values.
+    as ``note`` or the settlement fields ``settle_min_days``,
+    ``settle_max_days`` and ``cutoff_ist``) are allowed and ignored here.
+    Numbers are read as exact ``Decimal`` values; ids and names are kept
+    exactly as written.
 
     Args:
         path: File to read. Defaults to ``DEFAULT_PROVIDERS_PATH``.
@@ -196,7 +212,9 @@ def load_canonical_pricing(
         ValueError: If the file is missing or unreadable, is not valid JSON,
             or breaks a rule: a missing field, a value that is not a
             non-negative number, a rate of 1 (100%) or more, no providers,
-            or a repeated provider id or name (ignoring case and spaces).
+            a provider id with spaces or other characters outside letters,
+            digits, "_", "-" and ".", text with leading or trailing spaces,
+            or a repeated provider id or name (ignoring case).
     """
     source = Path(path) if path is not None else DEFAULT_PROVIDERS_PATH
     try:
@@ -234,13 +252,18 @@ def load_canonical_pricing(
         if not isinstance(row, dict):
             raise ValueError(f"{label} must be an object.")
         provider_id = _text(row, "provider_id", label)
+        if not _PROVIDER_ID.fullmatch(provider_id):
+            raise ValueError(
+                f"{label}: provider_id must use only letters, digits, '_', '-' "
+                f"or '.', with no spaces, got {provider_id!r}."
+            )
         name = _text(row, "name", label)
         label = f"{where}: provider {name!r}"
-        if provider_id in seen_ids:
+        if provider_id.casefold() in seen_ids:
             raise ValueError(f"{where}: duplicate provider_id {provider_id!r}.")
         if name.casefold() in seen_names:
             raise ValueError(f"{where}: duplicate provider name {name!r}.")
-        seen_ids.add(provider_id)
+        seen_ids.add(provider_id.casefold())
         seen_names.add(name.casefold())
         providers.append(
             CanonicalProvider(
@@ -316,10 +339,11 @@ def get_provider_configs(
     for an invoice in that currency.
 
     Args:
-        currency: ``"USD"``, ``"EUR"``, ``"GBP"``, ``"SGD"`` or ``"JPY"``.
+        currency: one of ``SUPPORTED_CURRENCIES``: USD, EUR, GBP, SGD, JPY,
+            AED, AUD or CAD.
         usd_inr_rate: INR per 1 USD. Always required.
-        invoice_inr_rate: INR per 1 unit of ``currency``. Required for EUR,
-            GBP, SGD and JPY (for JPY: INR per 1 yen, such as
+        invoice_inr_rate: INR per 1 unit of ``currency``. Required for
+            every currency except USD (for JPY: INR per 1 yen, such as
             ``Decimal("0.5736")``, not per 100 yen). For USD it may be left
             out; if given it must equal ``usd_inr_rate``. This is also the
             ``mid_market_rate`` to pass to ``compare_routes``.

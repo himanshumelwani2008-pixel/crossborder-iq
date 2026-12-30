@@ -43,6 +43,7 @@ Two Backend A modules are implemented:
 |---|---|---|---|
 | Cost Engine (`backend/cost_engine.py`) | Backend A | Module 1 ready for integration | [docs/cost_engine.md](docs/cost_engine.md) |
 | Arrival Estimator (`backend/arrival_estimator.py`) | Backend A | Module 2 implemented; awaiting synthetic settlement data | [docs/arrival_estimator.md](docs/arrival_estimator.md) |
+| Provider configuration and quotes (`backend/provider_configs.py`, `backend/route_quotes.py`) | Backend A | Module 3 ready for Backend C integration (PR #3) | [docs/cost_engine.md](docs/cost_engine.md), section 18 |
 
 ### Backend A – Cost Engine (Module 1)
 
@@ -66,27 +67,31 @@ Main features:
   configurations raise `ValueError` with a plain message.
 - **Ready for integration**: plain Python with no web framework, database or
   network calls. Provider configurations and the mid-market rate are inputs.
-- **One pricing source, multi-currency**: provider prices live only in
+- **One pricing source, eight currencies**: provider prices live only in
   `crossborder-iq-data/07_synthetic_demo_data/providers.json` (synthetic,
-  fixed and intermediary fees in USD). `get_provider_configs(currency,
-  usd_inr_rate=..., invoice_inr_rate=...)` loads it and converts those fees
-  into the invoice currency (USD, EUR, GBP, SGD or JPY; other codes are
-  rejected). Exchange rates are inputs (INR per 1 unit, so per 1 yen for
-  JPY); nothing is fetched. Provider names are used exactly as in the file:
-  `Bank wire`, `Provider A`, `Provider B`, `Provider C`. Ownership of
-  provider identity and of the seed file is still an open team decision
-  (see `docs/cost_engine.md`, section 18).
+  fixed and intermediary fees in USD). `get_provider_configs` loads it and
+  converts those fees into the invoice currency: USD, EUR, GBP, SGD, JPY,
+  AED, AUD or CAD. Exchange rates are inputs (INR per 1 unit, so per 1 yen
+  for JPY); nothing is fetched.
+- **Quotes for Backend C**: `quote_invoice_routes(invoice, inr_rates)`
+  returns every provider's quote, ranked, with `provider_id` and
+  `provider_name` (`Bank wire`, `Provider A`, `Provider B`, `Provider C`), or
+  an explicit `unavailable` result for an unsupported currency or a missing
+  or invalid rate. `.to_dict()` gives a JSON-safe response.
+- **Ownership**: the Data team owns provider ids, names and seed records;
+  Backend A owns pricing logic and values; Backend C exposes the API.
 
 ```python
 from backend.cost_engine import compare_routes
 from backend.cost_models import Invoice, ProviderConfig
 from backend.provider_configs import get_provider_configs
+from backend.route_quotes import quote_invoice_routes
 ```
 
 Run its tests from the repository root:
 
 ```bash
-python -m pytest tests/test_cost_engine.py tests/test_provider_configs.py -v
+python -m pytest tests/test_cost_engine.py tests/test_provider_configs.py tests/test_route_quotes.py -v
 ```
 
 See [docs/cost_engine.md](docs/cost_engine.md) for formulas, worked examples,
