@@ -1,0 +1,4 @@
+amount_from_inr,amount_to_inr,fixed_value_inr,rate_on_gross_amount,minimum_value_inr,maximum_value_inr,rule,source_url
+0,100000,0,0.01,250,,CGST Rule 32(2)(b)(i),https://cbic-gst.gov.in/pdf/CGST-Rules-2017-Part-A-Rules.pdf
+100000,1000000,1000,0.005,,,CGST Rule 32(2)(b)(ii),https://cbic-gst.gov.in/pdf/CGST-Rules-2017-Part-A-Rules.pdf
+1000000,,5500,0.001,,60000,CGST Rule 32(2)(b)(iii),https://cbic-gst.gov.in/pdf/CGST-Rules-2017-Part-A-Rules.pdf

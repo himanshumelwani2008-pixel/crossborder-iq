@@ -1,0 +1,9 @@
+source,url,use
+Frankfurter API v2,https://frankfurter.dev/,Live reference rates; API endpoint and supported parameters.
+Frankfurter methodology,https://frankfurter.dev/methodology/,Explains provider selection and blended reference-rate methodology.
+Federal Reserve H.10 USD/INR,https://fred.stlouisfed.org/series/DEXINUS,Secondary reference series for comparison; check observation calendar and units.
+RBI working paper: INR exchange-rate drivers,https://www.rbi.org.in/Scripts/PublicationsView.aspx?id=21336,"Research on crude oil, gold, equity indices, VIX and portfolio flows."
+RBI bulletin: FX intervention and volatility,https://www.rbi.org.in/Scripts/BS_ViewBulletin.aspx?Id=23129,"Research on global spillovers, capital flows and RBI FX intervention."
+RBI bulletin: US monetary policy spillovers,https://www.rbi.org.in/Scripts/BS_ViewBulletin.aspx?Id=24590,Research on US rate changes and Indian financial markets.
+RBI MPC schedule 2026-27,https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=62422,Official published MPC meeting windows.
+Federal Reserve FOMC calendar,https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm,Official meeting calendar for event verification.

@@ -1,0 +1,2 @@
+payment_id,anomaly_score,threshold,review_flag,review_reason
+EXAMPLE-NEW-PAYMENT-001,0.612275,0.338,1,Model score crossed review threshold; human review required

@@ -1,0 +1,20 @@
+{
+  "fx": {
+    "status": "LIVE",
+    "as_of": "2026-12-28",
+    "count": 12,
+    "file": "12_live_data/fx_latest.json"
+  },
+  "fred": {
+    "status": "BLOCKED",
+    "reason": "FRED_API_KEY is not configured",
+    "required_env": "FRED_API_KEY"
+  },
+  "rbi": {
+    "status": "LIVE",
+    "count": 20,
+    "errors": [],
+    "file": "12_live_data/rbi_announcements_latest.json"
+  },
+  "checked_at": "2026-12-29T10:41:54.565888+00:00"
+}

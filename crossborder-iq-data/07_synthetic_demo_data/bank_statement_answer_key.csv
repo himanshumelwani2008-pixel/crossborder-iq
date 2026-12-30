@@ -1,0 +1,103 @@
+line_id,payment_id,expected_result,why
+BSL0001,PAY0405,matched,reference present
+BSL0002,PAY0406,matched,reference present
+BSL0003,PAY0407,matched,reference present
+BSL0004,PAY0408,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0005,PAY0409,needs_review,no reference; amount differs by 3 to 6%
+BSL0006,PAY0410,needs_review,no reference; amount differs by 3 to 6%
+BSL0007,PAY0411,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0008,PAY0412,matched,reference present
+BSL0009,PAY0413,matched,reference present
+BSL0010,PAY0414,matched,reference present
+BSL0011,PAY0415,matched,reference present
+BSL0012,PAY0416,matched,reference present
+BSL0013,PAY0417,matched,reference present
+BSL0014,PAY0418,matched,reference present
+BSL0015,PAY0419,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0016,PAY0420,matched,reference present
+BSL0017,PAY0421,matched,reference present
+BSL0018,PAY0422,needs_review,no reference; amount differs by 3 to 6%
+BSL0019,PAY0423,matched,reference present
+BSL0020,PAY0424,matched,reference present
+BSL0021,PAY0425,needs_review,no reference; amount differs by 3 to 6%
+BSL0022,PAY0426,matched,reference present
+BSL0023,PAY0427,matched,reference present
+BSL0024,PAY0428,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0025,PAY0429,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0026,PAY0430,matched,reference present
+BSL0027,PAY0431,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0028,PAY0432,matched,reference present
+BSL0029,PAY0433,matched,reference present
+BSL0030,PAY0434,matched,reference present
+BSL0031,PAY0435,matched,reference present
+BSL0032,PAY0436,matched,reference present
+BSL0033,PAY0437,matched,reference present
+BSL0034,PAY0438,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0035,PAY0439,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0036,PAY0440,matched,reference present
+BSL0037,PAY0441,matched,reference present
+BSL0038,PAY0442,matched,reference present
+BSL0039,PAY0443,matched,reference present
+BSL0040,PAY0444,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0041,PAY0445,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0042,PAY0446,matched,reference present
+BSL0043,PAY0447,matched,reference present
+BSL0044,PAY0448,matched,reference present
+BSL0045,PAY0449,needs_review,no reference; amount differs by 3 to 6%
+BSL0046,PAY0450,matched,reference present
+BSL0047,PAY0451,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0048,PAY0452,matched,reference present
+BSL0049,PAY0453,matched,reference present
+BSL0050,PAY0454,matched,reference present
+BSL0051,PAY0455,matched,reference present
+BSL0052,PAY0456,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0053,PAY0457,matched,reference present
+BSL0054,PAY0458,matched,reference present
+BSL0055,PAY0459,matched,reference present
+BSL0056,PAY0460,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0057,PAY0461,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0058,PAY0462,matched,reference present
+BSL0059,PAY0463,matched,reference present
+BSL0060,PAY0464,needs_review,no reference; amount differs by 3 to 6%
+BSL0061,PAY0465,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0062,PAY0466,needs_review,no reference; amount differs by 3 to 6%
+BSL0063,PAY0467,matched,reference present
+BSL0064,PAY0468,matched,reference present
+BSL0065,PAY0469,matched,reference present
+BSL0066,PAY0470,matched,reference present
+BSL0067,PAY0471,matched,reference present
+BSL0068,PAY0472,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0069,PAY0473,matched,reference present
+BSL0070,PAY0474,matched,reference present
+BSL0071,PAY0475,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0072,PAY0476,matched,reference present
+BSL0073,PAY0477,matched,reference present
+BSL0074,PAY0478,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0075,PAY0479,matched,reference present
+BSL0076,PAY0480,matched,reference present
+BSL0077,PAY0481,matched,reference present
+BSL0078,PAY0482,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0079,PAY0483,matched,reference present
+BSL0080,PAY0484,matched,reference present
+BSL0081,PAY0485,matched,reference present
+BSL0082,PAY0486,matched,reference present
+BSL0083,PAY0487,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0084,PAY0488,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0085,PAY0489,matched,reference present
+BSL0086,PAY0490,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0087,PAY0491,matched,reference present
+BSL0088,PAY0492,matched,reference present
+BSL0089,PAY0493,needs_review,no reference; amount differs by 3 to 6%
+BSL0090,PAY0494,matched,reference present
+BSL0091,PAY0495,matched,reference present
+BSL0092,PAY0496,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0093,PAY0497,matched,reference present
+BSL0094,PAY0498,matched,"no reference; amount within 2%, date within 5 days, similar name"
+BSL0095,PAY0499,matched,reference present
+BSL0096,PAY0500,matched,reference present
+BSL0097,,unmatched,not a supplier payment
+BSL0098,,unmatched,not a supplier payment
+BSL0099,,unmatched,not a supplier payment
+BSL0100,,unmatched,not a supplier payment
+BSL0101,,unmatched,not a supplier payment
+BSL0102,,unmatched,not a supplier payment

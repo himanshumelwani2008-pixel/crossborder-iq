@@ -1,0 +1,41 @@
+group,group_name,purpose_code,description,source_url
+01,Imports,S0101,Advance payment against imports made to countries other than Nepal and Bhutan,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+01,Imports,S0102,Payment towards imports - settlement of invoice other than Nepal and Bhutan,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+01,Imports,S0104,"Intermediary trade/transit trade, i.e., third country export passing through India",https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+01,Imports,S0108,Goods acquired under merchanting / Payment against import leg of merchanting trade,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+01,Imports,S0109,"Payments made for Imports from Nepal and Bhutan, if any",https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+02,Transport,S0203,Freight on imports - Shipping companies,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+02,Transport,S0204,Freight on exports - Shipping companies,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+02,Transport,S0209,Freight on imports - Airlines companies,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+02,Transport,S0210,Freight on exports - Airlines companies,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+02,Transport,S0222,Postal & Courier services by Air,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+02,Transport,S0223,Postal & Courier services by Sea,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+03,Travel,S0301,Business travel,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+06,Insurance and Pension Services,S0602,Freight insurance - relating to import & export of goods,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+07,Financial Services,S0701,"Financial intermediation, except investment banking - Bank charges, collection charges, LC charges etc.",https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+08,"Telecommunication, Computer & Information Services",S0801,Hardware consultancy/implementation,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+08,"Telecommunication, Computer & Information Services",S0802,Software consultancy / implementation,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+08,"Telecommunication, Computer & Information Services",S0803,"Data base, data processing charges",https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+08,"Telecommunication, Computer & Information Services",S0804,Repair and maintenance of computer and software,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+08,"Telecommunication, Computer & Information Services",S0806,"Other information services - Subscription to newspapers, periodicals",https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+08,"Telecommunication, Computer & Information Services",S0807,Off-site software imports,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+08,"Telecommunication, Computer & Information Services",S0808,Telecommunication services including electronic mail services and voice mail services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+09,Charges for the use of intellectual property n.i.e,S0901,Franchises services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+09,Charges for the use of intellectual property n.i.e,S0902,"Payment for use, through licensing arrangements, of produced originals or prototypes, patents, copyrights, trademarks and industrial processes etc.",https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1002,Trade related services - commission on exports / imports,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1004,Legal services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1005,"Accounting, auditing, book-keeping services",https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1006,Business and management consultancy and public relations services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1007,"Advertising, trade fair service",https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1008,Research & Development services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1009,Architectural services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1014,Engineering Services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1015,Tax consulting services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1016,Market research and public opinion polling service,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1017,Publishing and printing services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1020,Commission agent services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1023,Other Technical Services including scientific/space services,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+10,Other Business Services,S1099,Other services not included elsewhere,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+14,Primary Income,S1403,"Remittance towards interest on loans from Non-Residents e.g. External Commercial Borrowings, Trade Credits, etc.",https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+15,Others,S1501,Refunds / rebates / reduction in invoice value on account of exports,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf
+17,Manufacturing services (goods for processing),S1701,Payments for processing of goods,https://rbidocs.rbi.org.in/rdocs/notification/PDFs/ASAP840212FL.pdf

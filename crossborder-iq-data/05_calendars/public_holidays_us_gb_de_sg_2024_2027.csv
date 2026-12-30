@@ -1,0 +1,243 @@
+date,country,holiday,nationwide,regions
+2024-01-01,DE,New Year's Day,True,
+2024-01-06,DE,Epiphany,False,DE-BW;DE-BY;DE-ST
+2024-03-08,DE,International Women's Day,False,DE-BE;DE-MV
+2024-03-29,DE,Good Friday,True,
+2024-03-31,DE,Easter Sunday,False,DE-BB
+2024-04-01,DE,Easter Monday,True,
+2024-05-01,DE,Labour Day,True,
+2024-05-09,DE,Ascension Day,True,
+2024-05-19,DE,Pentecost,False,DE-BB
+2024-05-20,DE,Whit Monday,True,
+2024-05-30,DE,Corpus Christi,False,DE-BW;DE-BY;DE-HE;DE-NW;DE-RP;DE-SL
+2024-08-15,DE,Assumption Day,False,DE-SL
+2024-09-20,DE,World Children's Day,False,DE-TH
+2024-10-03,DE,German Unity Day,True,
+2024-10-31,DE,Reformation Day,False,DE-BB;DE-MV;DE-SN;DE-ST;DE-TH;DE-HB;DE-HH;DE-NI;DE-SH
+2024-11-01,DE,All Saints' Day,False,DE-BW;DE-BY;DE-NW;DE-RP;DE-SL
+2024-11-20,DE,Repentance and Prayer Day,False,DE-SN
+2024-12-25,DE,Christmas Day,True,
+2024-12-26,DE,St. Stephen's Day,True,
+2025-01-01,DE,New Year's Day,True,
+2025-01-06,DE,Epiphany,False,DE-BW;DE-BY;DE-ST
+2025-03-08,DE,International Women's Day,False,DE-BE;DE-MV
+2025-04-18,DE,Good Friday,True,
+2025-04-20,DE,Easter Sunday,False,DE-BB
+2025-04-21,DE,Easter Monday,True,
+2025-05-01,DE,Labour Day,True,
+2025-05-08,DE,Liberation Day,False,DE-BE
+2025-05-29,DE,Ascension Day,True,
+2025-06-08,DE,Pentecost,False,DE-BB
+2025-06-09,DE,Whit Monday,True,
+2025-06-19,DE,Corpus Christi,False,DE-BW;DE-BY;DE-HE;DE-NW;DE-RP;DE-SL
+2025-08-15,DE,Assumption Day,False,DE-SL
+2025-09-20,DE,World Children's Day,False,DE-TH
+2025-10-03,DE,German Unity Day,True,
+2025-10-31,DE,Reformation Day,False,DE-BB;DE-MV;DE-SN;DE-ST;DE-TH;DE-HB;DE-HH;DE-NI;DE-SH
+2025-11-01,DE,All Saints' Day,False,DE-BW;DE-BY;DE-NW;DE-RP;DE-SL
+2025-11-19,DE,Repentance and Prayer Day,False,DE-SN
+2025-12-25,DE,Christmas Day,True,
+2025-12-26,DE,St. Stephen's Day,True,
+2026-01-01,DE,New Year's Day,True,
+2026-01-06,DE,Epiphany,False,DE-BW;DE-BY;DE-ST
+2026-03-08,DE,International Women's Day,False,DE-BE;DE-MV
+2026-04-03,DE,Good Friday,True,
+2026-04-05,DE,Easter Sunday,False,DE-BB
+2026-04-06,DE,Easter Monday,True,
+2026-05-01,DE,Labour Day,True,
+2026-05-14,DE,Ascension Day,True,
+2026-05-24,DE,Pentecost,False,DE-BB
+2026-05-25,DE,Whit Monday,True,
+2026-06-04,DE,Corpus Christi,False,DE-BW;DE-BY;DE-HE;DE-NW;DE-RP;DE-SL
+2026-08-15,DE,Assumption Day,False,DE-SL
+2026-09-20,DE,World Children's Day,False,DE-TH
+2026-10-03,DE,German Unity Day,True,
+2026-10-31,DE,Reformation Day,False,DE-BB;DE-MV;DE-SN;DE-ST;DE-TH;DE-HB;DE-HH;DE-NI;DE-SH
+2026-11-01,DE,All Saints' Day,False,DE-BW;DE-BY;DE-NW;DE-RP;DE-SL
+2026-11-18,DE,Repentance and Prayer Day,False,DE-SN
+2026-12-25,DE,Christmas Day,True,
+2026-12-26,DE,St. Stephen's Day,True,
+2027-01-01,DE,New Year's Day,True,
+2027-01-06,DE,Epiphany,False,DE-BW;DE-BY;DE-ST
+2027-03-08,DE,International Women's Day,False,DE-BE;DE-MV
+2027-03-26,DE,Good Friday,True,
+2027-03-28,DE,Easter Sunday,False,DE-BB
+2027-03-29,DE,Easter Monday,True,
+2027-05-01,DE,Labour Day,True,
+2027-05-06,DE,Ascension Day,True,
+2027-05-16,DE,Pentecost,False,DE-BB
+2027-05-17,DE,Whit Monday,True,
+2027-05-27,DE,Corpus Christi,False,DE-BW;DE-BY;DE-HE;DE-NW;DE-RP;DE-SL
+2027-08-15,DE,Assumption Day,False,DE-SL
+2027-09-20,DE,World Children's Day,False,DE-TH
+2027-10-03,DE,German Unity Day,True,
+2027-10-31,DE,Reformation Day,False,DE-BB;DE-MV;DE-SN;DE-ST;DE-TH;DE-HB;DE-HH;DE-NI;DE-SH
+2027-11-01,DE,All Saints' Day,False,DE-BW;DE-BY;DE-NW;DE-RP;DE-SL
+2027-11-17,DE,Repentance and Prayer Day,False,DE-SN
+2027-12-25,DE,Christmas Day,True,
+2027-12-26,DE,St. Stephen's Day,True,
+2024-01-01,GB,New Year's Day,False,GB-ENG;GB-NIR;GB-SCT;GB-WLS
+2024-01-02,GB,2 January,False,GB-SCT
+2024-03-18,GB,Saint Patrick's Day,False,GB-NIR
+2024-03-29,GB,Good Friday,True,
+2024-04-01,GB,Easter Monday,False,GB-ENG;GB-WLS;GB-NIR
+2024-05-06,GB,Early May Bank Holiday,True,
+2024-05-27,GB,Spring Bank Holiday,True,
+2024-07-12,GB,Battle of the Boyne,False,GB-NIR
+2024-08-05,GB,Summer Bank Holiday,False,GB-SCT
+2024-08-26,GB,Summer Bank Holiday,False,GB-ENG;GB-WLS;GB-NIR
+2024-12-02,GB,Saint Andrew's Day,False,GB-SCT
+2024-12-25,GB,Christmas Day,True,
+2024-12-26,GB,St. Stephen's Day,True,
+2025-01-01,GB,New Year's Day,False,GB-ENG;GB-NIR;GB-SCT;GB-WLS
+2025-01-02,GB,2 January,False,GB-SCT
+2025-03-17,GB,Saint Patrick's Day,False,GB-NIR
+2025-04-18,GB,Good Friday,True,
+2025-04-21,GB,Easter Monday,False,GB-ENG;GB-WLS;GB-NIR
+2025-05-05,GB,Early May Bank Holiday,True,
+2025-05-26,GB,Spring Bank Holiday,True,
+2025-07-14,GB,Battle of the Boyne,False,GB-NIR
+2025-08-04,GB,Summer Bank Holiday,False,GB-SCT
+2025-08-25,GB,Summer Bank Holiday,False,GB-ENG;GB-WLS;GB-NIR
+2025-12-01,GB,Saint Andrew's Day,False,GB-SCT
+2025-12-25,GB,Christmas Day,True,
+2025-12-26,GB,St. Stephen's Day,True,
+2026-01-01,GB,New Year's Day,False,GB-ENG;GB-NIR;GB-SCT;GB-WLS
+2026-01-02,GB,2 January,False,GB-SCT
+2026-03-17,GB,Saint Patrick's Day,False,GB-NIR
+2026-04-03,GB,Good Friday,True,
+2026-04-06,GB,Easter Monday,False,GB-ENG;GB-WLS;GB-NIR
+2026-05-04,GB,Early May Bank Holiday,True,
+2026-05-25,GB,Spring Bank Holiday,True,
+2026-06-15,GB,World Cup Bank Holiday,False,GB-SCT
+2026-07-13,GB,Battle of the Boyne,False,GB-NIR
+2026-08-03,GB,Summer Bank Holiday,False,GB-SCT
+2026-08-31,GB,Summer Bank Holiday,False,GB-ENG;GB-WLS;GB-NIR
+2026-11-30,GB,Saint Andrew's Day,False,GB-SCT
+2026-12-25,GB,Christmas Day,True,
+2026-12-28,GB,St. Stephen's Day,True,
+2027-01-01,GB,New Year's Day,False,GB-ENG;GB-NIR;GB-SCT;GB-WLS
+2027-01-02,GB,2 January,False,GB-SCT
+2027-03-17,GB,Saint Patrick's Day,False,GB-NIR
+2027-03-26,GB,Good Friday,True,
+2027-03-29,GB,Easter Monday,False,GB-ENG;GB-WLS;GB-NIR
+2027-05-03,GB,Early May Bank Holiday,True,
+2027-05-31,GB,Spring Bank Holiday,True,
+2027-07-12,GB,Battle of the Boyne,False,GB-NIR
+2027-08-02,GB,Summer Bank Holiday,False,GB-SCT
+2027-08-30,GB,Summer Bank Holiday,False,GB-ENG;GB-WLS;GB-NIR
+2027-11-30,GB,Saint Andrew's Day,False,GB-SCT
+2027-12-27,GB,Christmas Day,True,
+2027-12-28,GB,St. Stephen's Day,True,
+2024-01-01,SG,New Year's Day,True,
+2024-02-10,SG,Chinese New Year,True,
+2024-02-12,SG,Chinese New Year,True,
+2024-03-29,SG,Good Friday,True,
+2024-04-10,SG,Hari Raya Puasa,True,
+2024-05-01,SG,Labour Day,True,
+2024-05-22,SG,Vesak Day,True,
+2024-06-17,SG,Hari Raya Haji,True,
+2024-08-09,SG,National Day,True,
+2024-10-31,SG,Deepavali,True,
+2024-12-25,SG,Christmas Day,True,
+2025-01-01,SG,New Year's Day,True,
+2025-01-29,SG,Chinese New Year,True,
+2025-01-30,SG,Chinese New Year,True,
+2025-03-31,SG,Hari Raya Puasa,True,
+2025-04-18,SG,Good Friday,True,
+2025-05-01,SG,Labour Day,True,
+2025-05-12,SG,Vesak Day,True,
+2025-06-07,SG,Hari Raya Haji,True,
+2025-08-09,SG,National Day,True,
+2025-10-21,SG,Deepavali,True,
+2025-12-25,SG,Christmas Day,True,
+2026-01-01,SG,New Year's Day,True,
+2026-02-17,SG,Chinese New Year,True,
+2026-02-18,SG,Chinese New Year,True,
+2026-03-21,SG,Hari Raya Puasa,True,
+2026-04-03,SG,Good Friday,True,
+2026-05-01,SG,Labour Day,True,
+2026-05-27,SG,Hari Raya Haji,True,
+2026-06-01,SG,Vesak Day,True,
+2026-08-10,SG,National Day,True,
+2026-11-09,SG,Deepavali,True,
+2026-12-25,SG,Christmas Day,True,
+2027-01-01,SG,New Year's Day,True,
+2027-02-06,SG,Chinese New Year,True,
+2027-02-08,SG,Chinese New Year,True,
+2027-03-10,SG,Hari Raya Puasa,True,
+2027-03-26,SG,Good Friday,True,
+2027-05-01,SG,Labour Day,True,
+2027-05-17,SG,Hari Raya Haji,True,
+2027-05-20,SG,Vesak Day,True,
+2027-08-09,SG,National Day,True,
+2027-10-28,SG,Deepavali,True,
+2027-12-25,SG,Christmas Day,True,
+2024-01-01,US,New Year's Day,True,
+2024-01-15,US,"Martin Luther King, Jr. Day",True,
+2024-02-12,US,Lincoln's Birthday,False,US-CA;US-CT;US-IL;US-IN;US-KY;US-MI;US-NY;US-MO;US-OH
+2024-02-19,US,Presidents Day,True,
+2024-03-29,US,Good Friday,False,US-CT;US-DE;US-HI;US-IN;US-KY;US-LA;US-NC;US-ND;US-NJ;US-TN
+2024-03-29,US,Good Friday,False,US-TX
+2024-05-08,US,Truman Day,False,US-MO
+2024-05-27,US,Memorial Day,True,
+2024-06-19,US,Juneteenth National Independence Day,True,
+2024-07-04,US,Independence Day,True,
+2024-09-02,US,Labour Day,True,
+2024-10-14,US,Columbus Day,False,US-AL;US-AZ;US-CO;US-CT;US-GA;US-ID;US-IL;US-IN;US-IA;US-KS;US-KY;US-LA;US-ME;US-MD;US-MA;US-MS;US-MO;US-MT;US-NE;US-NH;US-NJ;US-NM;US-NY;US-NC;US-OH;US-OK;US-PA;US-RI;US-SC;US-TN;US-UT;US-VA;US-WV
+2024-10-14,US,Columbus Day,True,
+2024-10-14,US,Indigenous Peoples' Day,False,US-AK;US-AL;US-CA;US-HI;US-IA;US-LA;US-ME;US-MI;US-MN;US-NC;US-NE;US-NM;US-OK;US-OR;US-SD;US-TX;US-VA;US-VT;US-WI
+2024-11-11,US,Veterans Day,True,
+2024-11-28,US,Thanksgiving Day,True,
+2024-12-25,US,Christmas Day,True,
+2025-01-01,US,New Year's Day,True,
+2025-01-20,US,"Martin Luther King, Jr. Day",True,
+2025-02-12,US,Lincoln's Birthday,False,US-CA;US-CT;US-IL;US-IN;US-KY;US-MI;US-NY;US-MO;US-OH
+2025-02-17,US,Presidents Day,True,
+2025-04-18,US,Good Friday,False,US-CT;US-DE;US-HI;US-IN;US-KY;US-LA;US-NC;US-ND;US-NJ;US-TN
+2025-04-18,US,Good Friday,False,US-TX
+2025-05-08,US,Truman Day,False,US-MO
+2025-05-26,US,Memorial Day,True,
+2025-06-19,US,Juneteenth National Independence Day,True,
+2025-07-04,US,Independence Day,True,
+2025-09-01,US,Labour Day,True,
+2025-10-13,US,Columbus Day,False,US-AL;US-AZ;US-CO;US-CT;US-GA;US-ID;US-IL;US-IN;US-IA;US-KS;US-KY;US-LA;US-ME;US-MD;US-MA;US-MS;US-MO;US-MT;US-NE;US-NH;US-NJ;US-NM;US-NY;US-NC;US-OH;US-OK;US-PA;US-RI;US-SC;US-TN;US-UT;US-VA;US-WV
+2025-10-13,US,Columbus Day,True,
+2025-10-13,US,Indigenous Peoples' Day,False,US-AK;US-AL;US-CA;US-HI;US-IA;US-LA;US-ME;US-MI;US-MN;US-NC;US-NE;US-NM;US-OK;US-OR;US-SD;US-TX;US-VA;US-VT;US-WI
+2025-11-11,US,Veterans Day,True,
+2025-11-27,US,Thanksgiving Day,True,
+2025-12-25,US,Christmas Day,True,
+2026-01-01,US,New Year's Day,True,
+2026-01-19,US,"Martin Luther King, Jr. Day",True,
+2026-02-12,US,Lincoln's Birthday,False,US-CA;US-CT;US-IL;US-IN;US-KY;US-MI;US-NY;US-MO;US-OH
+2026-02-16,US,Presidents Day,True,
+2026-04-03,US,Good Friday,False,US-CT;US-DE;US-HI;US-IN;US-KY;US-LA;US-NC;US-ND;US-NJ;US-TN
+2026-04-03,US,Good Friday,False,US-TX
+2026-05-08,US,Truman Day,False,US-MO
+2026-05-25,US,Memorial Day,True,
+2026-06-19,US,Juneteenth National Independence Day,True,
+2026-07-03,US,Independence Day,True,
+2026-09-07,US,Labour Day,True,
+2026-10-12,US,Columbus Day,False,US-AL;US-AZ;US-CO;US-CT;US-GA;US-ID;US-IL;US-IN;US-IA;US-KS;US-KY;US-LA;US-ME;US-MD;US-MA;US-MS;US-MO;US-MT;US-NE;US-NH;US-NJ;US-NM;US-NY;US-NC;US-OH;US-OK;US-PA;US-RI;US-SC;US-TN;US-UT;US-VA;US-WV
+2026-10-12,US,Columbus Day,True,
+2026-10-12,US,Indigenous Peoples' Day,False,US-AK;US-AL;US-CA;US-HI;US-IA;US-LA;US-ME;US-MI;US-MN;US-NC;US-NE;US-NM;US-OK;US-OR;US-SD;US-TX;US-VA;US-VT;US-WI
+2026-11-11,US,Veterans Day,True,
+2026-11-26,US,Thanksgiving Day,True,
+2026-12-25,US,Christmas Day,True,
+2027-01-01,US,New Year's Day,True,
+2027-01-18,US,"Martin Luther King, Jr. Day",True,
+2027-02-12,US,Lincoln's Birthday,False,US-CA;US-CT;US-IL;US-IN;US-KY;US-MI;US-NY;US-MO;US-OH
+2027-02-15,US,Presidents Day,True,
+2027-03-26,US,Good Friday,False,US-CT;US-DE;US-HI;US-IN;US-KY;US-LA;US-NC;US-ND;US-NJ;US-TN
+2027-03-26,US,Good Friday,False,US-TX
+2027-05-08,US,Truman Day,False,US-MO
+2027-05-31,US,Memorial Day,True,
+2027-06-18,US,Juneteenth National Independence Day,True,
+2027-07-05,US,Independence Day,True,
+2027-09-06,US,Labour Day,True,
+2027-10-11,US,Columbus Day,False,US-AL;US-AZ;US-CO;US-CT;US-GA;US-ID;US-IL;US-IN;US-IA;US-KS;US-KY;US-LA;US-ME;US-MD;US-MA;US-MS;US-MO;US-MT;US-NE;US-NH;US-NJ;US-NM;US-NY;US-NC;US-OH;US-OK;US-PA;US-RI;US-SC;US-TN;US-UT;US-VA;US-WV
+2027-10-11,US,Columbus Day,True,
+2027-10-11,US,Indigenous Peoples' Day,False,US-AK;US-AL;US-CA;US-HI;US-IA;US-LA;US-ME;US-MI;US-MN;US-NC;US-NE;US-NM;US-OK;US-OR;US-SD;US-TX;US-VA;US-VT;US-WI
+2027-11-11,US,Veterans Day,True,
+2027-11-25,US,Thanksgiving Day,True,
+2027-12-24,US,Christmas Day,True,

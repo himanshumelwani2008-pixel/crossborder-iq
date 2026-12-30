@@ -1,0 +1,11 @@
+{
+  "checked_at": "2026-12-29",
+  "frankfurter_real_http": "PASS",
+  "rbi_real_http": "PASS",
+  "fred_real_http": "BLOCKED_NO_USER_API_KEY",
+  "browser_check": "PASS_DESKTOP_AND_375PX_EMULATION",
+  "playwright_script": "NOT_RUN",
+  "dependency_vulnerability_audit": "PASS_NONE_FOUND",
+  "ml_scripts": "NOT_RUN_BLOCKED_BY_WINDOWS_APPLICATION_CONTROL",
+  "deployment": "NOT_DEPLOYED"
+}

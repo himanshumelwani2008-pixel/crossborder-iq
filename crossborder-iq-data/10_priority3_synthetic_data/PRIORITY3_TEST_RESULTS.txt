@@ -1,0 +1,10 @@
+test_5000_payments (test_priority3_data.Priority3DataTests.test_5000_payments) ... ok
+test_all_payment_labels_exist (test_priority3_data.Priority3DataTests.test_all_payment_labels_exist) ... ok
+test_keys_unique (test_priority3_data.Priority3DataTests.test_keys_unique) ... ok
+test_labels_are_separate (test_priority3_data.Priority3DataTests.test_labels_are_separate) ... ok
+test_synthetic_tokens_only (test_priority3_data.Priority3DataTests.test_synthetic_tokens_only) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.223s
+
+OK

@@ -1,0 +1,50 @@
+{
+  "model": "RandomForestClassifier sklearn Pipeline",
+  "dataset": "synthetic Priority 3 only",
+  "split": "chronological by sent_at_ist; first 70% train, final 30% holdout",
+  "train_rows": 3500,
+  "holdout_rows": 1500,
+  "threshold_selection": "train-only chronological validation tail; maximise recall subject to precision >= 0.15",
+  "selected_threshold": 0.338,
+  "precision": 0.2015,
+  "recall": 0.4206,
+  "f1": 0.2725,
+  "average_precision_pr_auc": 0.3905,
+  "roc_auc": 0.673,
+  "confusion_matrix_labels_0_1": [
+    [
+      1164,
+      210
+    ],
+    [
+      73,
+      53
+    ]
+  ],
+  "features": [
+    "amount",
+    "mid_market_rate",
+    "fx_markup_cost_inr",
+    "fees_incl_gst_inr",
+    "total_cost_inr",
+    "cost_ratio",
+    "send_hour",
+    "currency",
+    "country",
+    "provider_id",
+    "purpose_code"
+  ],
+  "excluded_post_outcome_fields": [
+    "status",
+    "credited_date",
+    "business_days_to_arrive",
+    "bank statement fields",
+    "anomaly_type",
+    "is_anomaly"
+  ],
+  "limitations": [
+    "Synthetic planted labels only; not real-world fraud performance.",
+    "Threshold is tuned only on synthetic training validation; human review required.",
+    "Do not use as an automated financial decision or payment block."
+  ]
+}

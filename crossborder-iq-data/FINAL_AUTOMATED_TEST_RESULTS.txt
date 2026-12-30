@@ -1,0 +1,19 @@
+CrossBorder IQ local verification — 28 December 2026
+
+Unit/API tests: PASS (28 tests)
+Python compile: PASS (18 files)
+Frontend JavaScript syntax: PASS (Node --check)
+Priority 3 data validation: PASS (5,000 payments, 5,000 invoices, 5,000 bank rows, 80 suppliers)
+Priority 1 FX comparison script: PASS (2,952 shared observations; 16 > 0.50% absolute discrepancy alerts)
+Priority 4 reconciliation script: PASS (4,898 confirmed; 102 review; 102 unmatched payment rows)
+Priority 4 model training: PASS (chronological holdout; threshold 0.338; recall 0.4206; precision 0.2015)
+New payment scoring CLI: PASS (1 example row scored)
+
+Not run / requires user's environment:
+- Real HTTP requests to Frankfurter and RBI feeds: run scripts/check_live_services.py on an internet-connected machine.
+- FRED live API: requires user's own FRED_API_KEY in .env.
+- Browser screenshots: Playwright Chromium not installed in build environment; run playwright install chromium then tests/browser_smoke.py.
+- Dependency vulnerability audit: pip-audit not installed in build environment; install requirements-dev.txt then run scripts/security_dependency_audit.py.
+- Production deployment: not deployed; hosting credentials/configuration were not supplied.
+
+Note: the global Python environment reported an unrelated pre-existing package conflict (moviepy requires Pillow <12, installed Pillow is 12.3.0). This does not identify a conflict among the pinned CrossBorder IQ requirements, which were not reinstalled into this shared build environment.

@@ -1,0 +1,27 @@
+# Checklist aid, not legal advice. Your bank's published policy decides the final document list.
+# verified: true  = stated in the source given
+# verified: false = common bank practice; confirm with a bank or RBI page before showing it as a rule
+version: 2026-12-26
+payment_types:
+  goods_import_invoice:
+    purpose_code: S0102
+    documents:
+      - {item: Supplier invoice, verified: false}
+      - {item: Bill of Entry details, verified: false, note: "FEMA 2026 reg 4(2) refers to the Bill of Entry"}
+      - {item: Transport document, verified: false}
+      - {item: Supplier bank details, verified: false}
+      - {item: Importer Exporter Code (IEC), verified: false}
+  goods_import_advance:
+    purpose_code: S0101
+    documents:
+      - {item: Proforma invoice or contract, verified: false}
+      - {item: Reason for paying in advance, verified: true, source: FEMA 2026 reg 10(3)}
+      - {item: Standby Letter of Credit or guarantee if above the bank's threshold, verified: true, source: FEMA 2026 reg 10(3)}
+      - {item: Bill of Entry after the goods arrive, verified: false}
+  service_import:
+    purpose_code: choose from rbi_purpose_codes_business_payments.csv
+    documents:
+      - {item: Supplier invoice, verified: false}
+      - {item: Contract or work order, verified: false}
+      - {item: Service details for IDPMS if above INR 10 lakh, verified: true, source: FEMA 2026 reg 18(1)(d)}
+      - {item: Tax forms such as 15CA and 15CB where they apply, verified: false, note: form names and rules may have changed; check the Income Tax portal}

@@ -1,0 +1,11 @@
+group,group_name,purpose_code,official_description,crossborder_iq_use_case,source_url
+01,Exports of goods,P0101,Value of export bills negotiated / purchased / discounted,Goods export receipt,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf
+01,Exports of goods,P0102,Realisation of export bills sent on collection,Goods export receipt,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf
+01,Exports of goods,P0103,Advance receipts against export contracts (goods),Goods export advance,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf
+10,Other Business Services,P1002,Trade-related services - commission on exports / imports,Business service receipt,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf
+10,Other Business Services,P1004,Legal services,Service export receipt,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf
+10,Other Business Services,P1005,"Accounting, auditing, bookkeeping and tax consulting services",Service export receipt,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf
+10,Other Business Services,P1006,Business and management consultancy and public relations services,Service export receipt,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf
+10,Other Business Services,P1007,"Advertising, trade fair, market research and public opinion polling services",Service export receipt,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf
+10,Other Business Services,P1008,Research and development services,Service export receipt,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf
+10,Other Business Services,P1009,"Architectural, engineering and other technical services",Service export receipt,https://www.rbi.org.in/upload/notification/pdfs/52220.pdf

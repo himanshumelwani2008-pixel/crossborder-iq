@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "payments": 5000,
+  "invoices": 5000,
+  "bank_statement_rows": 5000,
+  "suppliers": 80,
+  "label_counts": {
+    "duplicate": 58,
+    "none": 4600,
+    "unusual_amount": 57,
+    "new_country": 57,
+    "changed_account": 57,
+    "delayed_settlement": 57,
+    "fee_outlier": 57,
+    "reference_mismatch": 57
+  },
+  "checks": [
+    "row counts",
+    "unique keys",
+    "invoice and supplier foreign keys",
+    "label coverage",
+    "positive amounts and debits"
+  ]
+}

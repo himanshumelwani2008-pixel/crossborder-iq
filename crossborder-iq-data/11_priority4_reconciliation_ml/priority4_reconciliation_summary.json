@@ -1,0 +1,12 @@
+{
+  "bank_lines": 5000,
+  "payment_rows": 5000,
+  "matched_bank_lines": 4898,
+  "needs_review_bank_lines": 102,
+  "unmatched_payments": 102,
+  "amount_absolute_tolerance_inr": 1.0,
+  "amount_relative_tolerance": 0.001,
+  "date_tolerance_days": 7,
+  "policy": "One-to-one confirmed matches require normalized reference, amount tolerance and date window. Amount/date-only suggestions remain needs_review and are not consumed.",
+  "warning": "Synthetic demo only. All amount/date suggestions require human confirmation; no accounting entry is auto-approved."
+}

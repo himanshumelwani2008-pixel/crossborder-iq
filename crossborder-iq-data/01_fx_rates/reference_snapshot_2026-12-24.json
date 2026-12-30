@@ -1,0 +1,22 @@
+{
+  "status": "DATED_OFFLINE_REFERENCE_SNAPSHOT",
+  "date": "2026-12-24",
+  "source": "European Central Bank reference rates via api.frankfurter.dev",
+  "quote_convention": "INR per 1 unit",
+  "rates": {
+    "USD": 92.89,
+    "EUR": 99.345469,
+    "GBP": 118.666803,
+    "SGD": 71.503348,
+    "JPY": 0.573572,
+    "CNY": 13.907562,
+    "AUD": 60.534376,
+    "CAD": 64.668616,
+    "CHF": 107.412118,
+    "HKD": 11.85154,
+    "THB": 2.73931,
+    "MYR": 22.334696,
+    "KRW": 0.069594
+  },
+  "note": "This is the supplied archive's dated reference snapshot, not a live rate. The refresh script must be run online for a newer observation."
+}

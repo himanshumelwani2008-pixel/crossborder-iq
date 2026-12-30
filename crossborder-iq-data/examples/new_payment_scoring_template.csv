@@ -1,0 +1,2 @@
+payment_id,amount,mid_market_rate,fx_markup_cost_inr,fees_incl_gst_inr,total_cost_inr,cost_ratio,send_hour,currency,country,provider_id,purpose_code
+EXAMPLE-NEW-PAYMENT-001,21086.79,93.433215,7880.83,43344.54,51225.37,0.0253411300835529,10,USD,US,BANK,S1006

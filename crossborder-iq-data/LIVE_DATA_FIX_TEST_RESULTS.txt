@@ -1,0 +1,17 @@
+test_ecb_derivation (test_live_fx_schema.LiveFXSchemaTests.test_ecb_derivation) ... ok
+test_fallback_uses_standard_schema (test_live_fx_schema.LiveFXSchemaTests.test_fallback_uses_standard_schema) ... ok
+test_rejects_missing_inr (test_live_fx_schema.LiveFXSchemaTests.test_rejects_missing_inr) ... ok
+test_5000_payments (test_priority3_data.Priority3DataTests.test_5000_payments) ... ok
+test_all_payment_labels_exist (test_priority3_data.Priority3DataTests.test_all_payment_labels_exist) ... ok
+test_keys_unique (test_priority3_data.Priority3DataTests.test_keys_unique) ... ok
+test_labels_are_separate (test_priority3_data.Priority3DataTests.test_labels_are_separate) ... ok
+test_synthetic_tokens_only (test_priority3_data.Priority3DataTests.test_synthetic_tokens_only) ... ok
+test_ml_metrics_exist (test_priority4_outputs.Priority4Tests.test_ml_metrics_exist) ... ok
+test_reconciliation_output_exists (test_priority4_outputs.Priority4Tests.test_reconciliation_output_exists) ... ok
+test_reconciliation_summary_exists (test_priority4_outputs.Priority4Tests.test_reconciliation_summary_exists) ... ok
+test_scores_are_bounded (test_priority4_outputs.Priority4Tests.test_scores_are_bounded) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.301s
+
+OK

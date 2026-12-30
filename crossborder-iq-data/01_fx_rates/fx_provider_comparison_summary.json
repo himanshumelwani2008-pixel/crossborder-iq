@@ -1,0 +1,11 @@
+{
+  "comparison": "Frankfurter/ECB blended USD->INR daily reference vs Federal Reserve H.10 USD/INR",
+  "shared_observations": 2952,
+  "shared_start": "2014-12-31",
+  "shared_end": "2026-12-18",
+  "mean_absolute_difference_inr": 0.058257,
+  "mean_absolute_percentage_difference": 0.078857,
+  "median_absolute_percentage_difference": 0.051202,
+  "max_absolute_percentage_difference": 1.201685,
+  "note": "Different reference-rate conventions, fixing times, publication calendars and source methodologies mean values need not match exactly. A large discrepancy is a data-quality alert, not proof that either source is wrong."
+}

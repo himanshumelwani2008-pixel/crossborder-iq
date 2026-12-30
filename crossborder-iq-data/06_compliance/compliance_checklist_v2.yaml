@@ -1,0 +1,63 @@
+version: 2026-12-26
+scope: "India-facing CrossBorder IQ educational workflow; not legal advice"
+regulatory_version:
+  instrument: "FEMA 23(R)/2026-RB"
+  amended_through: "2026-11-02"
+  effective_for_transactions_from: "2026-10-01"
+  source: "https://rbi.org.in/scripts/NotificationUser.aspx?Id=13277&Mode=0"
+  transition_rule: "Transactions undertaken before 2026-10-01 remain under the framework in force when commenced."
+guardrails:
+  - "The AD bank makes the regulatory determination; the application only flags possible requirements."
+  - "Document lists are not exhaustive and depend on the AD bank's published trade policy/SOP."
+  - "Do not use a single purpose code for all service imports; select based on actual remittance purpose and confirm with AD."
+  - "Do not treat ECB/Frankfurter reference rates as automatically valid GST valuation rates."
+  - "Never present this checklist as legal, tax, or banking advice."
+payment_flows:
+  goods_import_invoice:
+    purpose_code_candidates: ["S0102"]
+    capture:
+      - "Supplier invoice / contract reference"
+      - "Bill of Entry details when applicable"
+      - "Goods description, country, invoice currency and amount"
+      - "AD bank policy / requested evidence"
+    app_flags:
+      - "If Bill of Entry value is up to INR 10 lakh, show simplified E/IDPMS reconciliation information subject to AD processing."
+      - "Do not extend the simplified process where original bill value exceeds INR 10 lakh merely because outstanding balance is below the threshold."
+  goods_import_advance:
+    purpose_code_candidates: ["S0101"]
+    capture:
+      - "Contract or proforma invoice"
+      - "Advance amount, expected shipment date and AD bank"
+      - "Bank-specific guarantee / standby LC requirement, if any"
+    app_flags:
+      - "Store AD bank's advance-remittance threshold as configurable bank policy, not a universal fixed value."
+  service_import:
+    purpose_code_candidates: ["S0802", "S0803", "S0804", "S0902", "S1002", "S1004", "S1005", "S1006", "S1007", "S1008", "S1009", "S1019"]
+    capture:
+      - "Supplier invoice / contract / work order"
+      - "Description of service and business purpose"
+      - "Invoice or contract value and currency"
+      - "AD bank policy and any tax documentation specifically requested"
+    app_flags:
+      - "For non-individual importer and invoice/contract value above INR 10 lakh, capture service details furnished to AD for E/IDPMS."
+      - "For resident individuals and non-individuals up to INR 10 lakh, RBI FAQ says information furnished to AD as hitherto suffices."
+  service_export_receipt:
+    purpose_code_candidates: ["P1002", "P1004", "P1005", "P1006", "P1007", "P1008", "P1009"]
+    capture:
+      - "Invoice date, inward remittance date and amount"
+      - "Exporter type: resident individual or other"
+      - "Software export yes/no"
+      - "AD bank / EDF filing status where applicable"
+    app_flags:
+      - "Resident individual service exporter: EDF deemed submitted when required information is given to AD."
+      - "Non-individual service exporter: EDF applies where each inward remittance exceeds INR 10 lakh."
+      - "SOFTEX discontinued from 2026-10-01 per RBI FAQ; do not request as current mandatory form."
+      - "EDF timelines depend on software vs other services; display RBI FAQ guidance and allow AD-approved extension."
+gst:
+  rule34:
+    goods: "CBIC-notified Customs Act section 14 rate on time-of-supply date"
+    services: "GAAP-determined rate on time-of-supply date"
+    source: "https://taxinformation.cbic.gov.in/content-page/explore-rules/1000120/1000001"
+  rule32_money_changer:
+    note: "Separate valuation of money-changing service; not general FX invoice conversion or GST rate slab."
+    source: "https://cbic-gst.gov.in/valuation-rules.html"

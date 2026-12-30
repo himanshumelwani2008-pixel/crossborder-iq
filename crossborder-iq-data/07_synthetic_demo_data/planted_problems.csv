@@ -1,0 +1,15 @@
+payment_id,invoice_id,supplier_id,problem_type,explanation
+PAY0227,INV0227,SUP011,duplicate,Same supplier and amount as PAY0213 and same invoice number
+PAY0260,INV0260,SUP016,unusual_amount,Amount is 5 to 8 times this supplier's normal size
+PAY0269,INV0269,SUP008,unusual_amount,Amount is 5 to 8 times this supplier's normal size
+PAY0321,INV0321,SUP017,unusual_amount,Amount is 5 to 8 times this supplier's normal size
+PAY0355,INV0355,SUP021,new_country,First payment to VN
+PAY0357,INV0357,SUP007,duplicate,"Same supplier and amount as PAY0344, different invoice number"
+PAY0440,INV0440,SUP022,new_country,First payment to TR
+PAY0441,INV0441,SUP009,duplicate,Same supplier and amount as PAY0430 and same invoice number
+PAY0454,INV0454,SUP018,changed_account,Beneficiary account DEMO-JP-75092432 differs from supplier master DEMO-JP-60481210
+PAY0472,INV0472,SUP014,duplicate,"Same supplier and amount as PAY0458, different invoice number"
+PAY0479,INV0479,SUP020,changed_account,Beneficiary account DEMO-JP-24470086 differs from supplier master DEMO-JP-18086297
+PAY0488,INV0488,SUP010,changed_account,Beneficiary account DEMO-DE-64793463 differs from supplier master DEMO-DE-50387106
+PAY0495,INV0495,SUP003,changed_account,Beneficiary account DEMO-US-32351099 differs from supplier master DEMO-US-23364563
+PAY0499,INV0499,SUP004,changed_account,Beneficiary account DEMO-US-34719853 differs from supplier master DEMO-US-44729429

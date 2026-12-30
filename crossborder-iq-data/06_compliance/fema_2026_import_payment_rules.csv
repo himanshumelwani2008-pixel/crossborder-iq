@@ -1,0 +1,10 @@
+regulation,plain_language_summary,how_the_app_can_use_it,source_url
+4(2),Bank must be satisfied the transaction is genuine before debiting an importer,"Show purpose, invoice and import evidence before payment",https://m.rbi.org.in/scripts/BS_FemaNotifications.aspx?Id=13277
+4(2) proviso,"For a Bill of Entry (goods) or invoice (services) up to INR 10 lakh, the IDPMS entry may be closed on the importer's declaration","Show a simpler path at or below INR 10,00,000",https://m.rbi.org.in/scripts/BS_FemaNotifications.aspx?Id=13277
+9,Import payment is due within the period in the underlying contract; the bank may allow an extension,Store the contract due date; warn when late,https://m.rbi.org.in/scripts/BS_FemaNotifications.aspx?Id=13277
+10(2),Advance payment and later payments go through the same bank unless both banks are told of a change,Warn if an advance and its balance use different banks,https://m.rbi.org.in/scripts/BS_FemaNotifications.aspx?Id=13277
+10(3),Bank may permit advance remittance and may set its own threshold above which a standby Letter of Credit or guarantee is needed,"Make the threshold a setting, not a fixed number",https://m.rbi.org.in/scripts/BS_FemaNotifications.aspx?Id=13277
+11,No advance remittance for import of gold or silver,Block or flag advance payment for these goods,https://m.rbi.org.in/scripts/BS_FemaNotifications.aspx?Id=13277
+12(1),"If the import does not happen within the contract or extended period, the advance must be repatriated",Track open advances,https://m.rbi.org.in/scripts/BS_FemaNotifications.aspx?Id=13277
+18(1)(d),Service imports above INR 10 lakh by a person other than a resident individual are entered in IDPMS from details the importer gives,"Ask for service details above INR 10,00,000",https://m.rbi.org.in/scripts/BS_FemaNotifications.aspx?Id=13277
+19(3),"Bank charges must be reasonable, and banks may not charge a penalty for a customer's regulatory delay",Information only,https://m.rbi.org.in/scripts/BS_FemaNotifications.aspx?Id=13277

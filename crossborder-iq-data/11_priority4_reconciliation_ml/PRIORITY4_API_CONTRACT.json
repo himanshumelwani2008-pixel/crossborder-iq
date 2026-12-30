@@ -1,0 +1,32 @@
+{
+  "version": "4.0.0",
+  "reconciliation": {
+    "input": [
+      "priority3_payments.csv",
+      "priority3_bank_statement.csv"
+    ],
+    "output": "priority4_reconciliation_results.csv",
+    "statuses": [
+      "matched",
+      "needs_review",
+      "unmatched_payment"
+    ],
+    "methods": [
+      "exact_reference",
+      "amount_fallback",
+      "none",
+      "ambiguous"
+    ],
+    "invariant": "A payment may be matched to at most one bank line in this demo."
+  },
+  "anomaly_model": {
+    "input": "payment-initiation features only",
+    "output": [
+      "anomaly_score",
+      "predicted_flag"
+    ],
+    "threshold": 0.5,
+    "human_review_required": true,
+    "labels_are_evaluation_only": true
+  }
+}

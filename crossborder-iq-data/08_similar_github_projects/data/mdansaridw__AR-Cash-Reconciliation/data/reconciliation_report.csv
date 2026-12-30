@@ -1,0 +1,27 @@
+transaction_id,invoice_number,customer_name,amount_matched,match_type,confidence_score,notes
+TXN-901,INV-1001,Acme Manufacturing LLC,1250.0,Exact Match,1.0,Exact amount + reference match for INV-1001.
+TXN-904,INV-1004,Blue Ocean Logistics,1850.0,Exact Match,1.0,Exact amount + reference match for INV-1004.
+TXN-912,INV-1011,Atlas Construction Inc,3200.0,Exact Match,1.0,Exact amount + reference match for INV-1011.
+TXN-908,INV-1008,Evergreen Foods Ltd,2500.0,Remittance Match,0.95,Matched via email remittance from Evergreen Foods Ltd.
+TXN-909,INV-1009,Northwind Traders,8700.0,Remittance Match,0.95,Matched via email remittance from Northwind Traders.
+TXN-909,INV-1010,Northwind Traders,6400.0,Remittance Match,0.95,Matched via email remittance from Northwind Traders.
+TXN-902,INV-1002,Cisco Systems Inc,2480.5,Fuzzy Match,0.58,Fuzzy matched by name 'Cisco Systems Inc' (score: 58.3%). Paid amount matches exactly.
+TXN-903,INV-1003,Global Tech Solutions,3999.99,Fuzzy Match,0.73,Fuzzy matched by name 'Global Tech Solutions' (score: 72.7%). Paid amount matches exactly.
+TXN-905,INV-1005,Sunrise Retail Group,2747.25,Fuzzy Match (Short-Payment),0.86,Fuzzy matched by name 'Sunrise Retail Group' (score: 85.7%). Underpayment of $3.50 detected (Potential Deduction).
+TXN-906,INV-1006,Vertex Medical Supplies,4117.0,Fuzzy Match (Short-Payment),0.82,Fuzzy matched by name 'Vertex Medical Supplies' (score: 82.1%). Underpayment of $8.00 detected (Potential Deduction).
+TXN-916,INV-1020,Atlas Construction Inc,3195.0,Fuzzy Match (Short-Payment),0.93,Fuzzy matched by name 'Atlas Construction Inc' (score: 92.7%). Underpayment of $5.00 detected (Potential Deduction).
+TXN-917,INV-1019,Atlas Construction Inc,108.0,Fuzzy Match (Overpayment),0.98,Fuzzy matched by name 'Atlas Construction Inc' (score: 97.7%). Overpayment of $8.00 detected.
+TXN-907,N/A,Unknown / Unresolved,3000.0,Exception (Unmatched Transaction),0.0,Bank statement line 'Partial Payment - Pioneer Industrial Co' could not be matched to any invoice.
+TXN-910,N/A,Unknown / Unresolved,6300.0,Exception (Unmatched Transaction),0.0,Bank statement line 'Pacific Energy Combined Payment' could not be matched to any invoice.
+TXN-911,N/A,Unknown / Unresolved,450.0,Exception (Unmatched Transaction),0.0,Bank statement line 'Direct Deposit Ref #9922' could not be matched to any invoice.
+TXN-913,N/A,Unknown / Unresolved,920.0,Exception (Unmatched Transaction),0.0,Bank statement line 'Cisco Systems INV-1016' could not be matched to any invoice.
+TXN-914,N/A,Unknown / Unresolved,545.0,Exception (Unmatched Transaction),0.0,Bank statement line 'Vertex Medical invoice' could not be matched to any invoice.
+TXN-915,N/A,Unknown / Unresolved,100.0,Exception (Unmatched Transaction),0.0,Bank statement line 'Sunrise Retail' could not be matched to any invoice.
+N/A,INV-1007,Pioneer Industrial Co,0.0,Exception (Unpaid Invoice),0.0,Invoice INV-1007 for $5000.0 remains unpaid.
+N/A,INV-1012,Pacific Energy Corp,0.0,Exception (Unpaid Invoice),0.0,Invoice INV-1012 for $1800.0 remains unpaid.
+N/A,INV-1013,Pacific Energy Corp,0.0,Exception (Unpaid Invoice),0.0,Invoice INV-1013 for $4500.0 remains unpaid.
+N/A,INV-1014,Green Valley Farms,0.0,Exception (Unpaid Invoice),0.0,Invoice INV-1014 for $2100.0 remains unpaid.
+N/A,INV-1015,Silverline Textiles,0.0,Exception (Unpaid Invoice),0.0,Invoice INV-1015 for $1750.0 remains unpaid.
+N/A,INV-1016,Cisco Systems Inc,0.0,Exception (Unpaid Invoice),0.0,Invoice INV-1016 for $1000.0 remains unpaid.
+N/A,INV-1017,Vertex Medical Supplies,0.0,Exception (Unpaid Invoice),0.0,Invoice INV-1017 for $500.0 remains unpaid.
+N/A,INV-1018,Sunrise Retail Group,0.0,Exception (Unpaid Invoice),0.0,Invoice INV-1018 for $8350.0 remains unpaid.

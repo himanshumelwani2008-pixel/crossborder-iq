@@ -1,0 +1,50 @@
+{
+  "note": "Made-up providers. Not real companies or real prices.",
+  "gst_rate_on_fees": 0.18,
+  "providers": [
+    {
+      "provider_id": "BANK",
+      "name": "Bank wire",
+      "fixed_fee_usd": 15,
+      "percentage_fee": 0.001,
+      "fx_markup": 0.018,
+      "intermediary_charge_usd": 20,
+      "settle_min_days": 2,
+      "settle_max_days": 5,
+      "cutoff_ist": "14:00"
+    },
+    {
+      "provider_id": "PROV_A",
+      "name": "Provider A",
+      "fixed_fee_usd": 5,
+      "percentage_fee": 0.004,
+      "fx_markup": 0.006,
+      "intermediary_charge_usd": 0,
+      "settle_min_days": 1,
+      "settle_max_days": 2,
+      "cutoff_ist": "17:00"
+    },
+    {
+      "provider_id": "PROV_B",
+      "name": "Provider B",
+      "fixed_fee_usd": 0,
+      "percentage_fee": 0,
+      "fx_markup": 0.014,
+      "intermediary_charge_usd": 0,
+      "settle_min_days": 1,
+      "settle_max_days": 3,
+      "cutoff_ist": "16:00"
+    },
+    {
+      "provider_id": "PROV_C",
+      "name": "Provider C",
+      "fixed_fee_usd": 30,
+      "percentage_fee": 0.002,
+      "fx_markup": 0.004,
+      "intermediary_charge_usd": 10,
+      "settle_min_days": 2,
+      "settle_max_days": 4,
+      "cutoff_ist": "15:00"
+    }
+  ]
+}

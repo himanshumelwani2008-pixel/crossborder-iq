@@ -1,0 +1,17 @@
+{
+  "evaluation": "transparent rule-based baseline; not a trained AI model",
+  "split": "chronological first 70% reference history / final 30% holdout",
+  "holdout_rows": 1500,
+  "tp": 78,
+  "fp": 12,
+  "fn": 48,
+  "tn": 1362,
+  "precision": 0.8667,
+  "recall": 0.619,
+  "f1": 0.7222,
+  "limitations": [
+    "Synthetic planted labels only; metrics do not represent real-world fraud performance.",
+    "New-country and some scenario variants may not be detected by these simple rules.",
+    "Thresholds are demo heuristics, not bank policy or production controls."
+  ]
+}

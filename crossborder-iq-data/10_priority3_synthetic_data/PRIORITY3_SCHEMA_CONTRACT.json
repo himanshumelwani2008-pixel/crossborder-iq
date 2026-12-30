@@ -1,0 +1,33 @@
+{
+  "version": "3.0.0",
+  "dataset_status": "synthetic_demo_only",
+  "generated_seed": 20261226,
+  "tables": {
+    "payments": {
+      "file": "priority3_payments.csv",
+      "primary_key": "payment_id",
+      "foreign_keys": {
+        "invoice_id": "invoices.invoice_id",
+        "supplier_id": "supplier_master.supplier_id"
+      }
+    },
+    "invoices": {
+      "file": "priority3_invoices.csv",
+      "primary_key": "invoice_id"
+    },
+    "bank_statement": {
+      "file": "priority3_bank_statement.csv",
+      "primary_key": "bank_line_id"
+    },
+    "supplier_master": {
+      "file": "priority3_supplier_master.csv",
+      "primary_key": "supplier_id"
+    },
+    "labels": {
+      "file": "priority3_anomaly_labels.csv",
+      "primary_key": "payment_id",
+      "restricted_use": "evaluation_only"
+    }
+  },
+  "important_rule": "Never use evaluation labels or post-payment outcome fields as initiation-time prediction features."
+}

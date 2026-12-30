@@ -1,0 +1,77 @@
+2026-12-27 19:17:39,396 INFO HTTP Request: POST http://testserver/auth/login "HTTP/1.1 200 OK"
+test_auth_required_and_login (test_api.ApiTests.test_auth_required_and_login) ... 2026-12-27 19:17:39,418 INFO HTTP Request: GET http://testserver/live/rates "HTTP/1.1 401 Unauthorized"
+2026-12-27 19:17:39,429 INFO HTTP Request: POST http://testserver/auth/login "HTTP/1.1 401 Unauthorized"
+2026-12-27 19:17:39,441 INFO HTTP Request: POST http://testserver/auth/login "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,482 WARNING refresh failed key=rates type=ConnectionError
+2026-12-27 19:17:39,484 INFO HTTP Request: GET http://testserver/live/rates "HTTP/1.1 200 OK"
+ok
+test_datasets_and_health (test_api.ApiTests.test_datasets_and_health) ... 2026-12-27 19:17:39,545 INFO HTTP Request: GET http://testserver/data/payments "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,556 INFO HTTP Request: GET http://testserver/data/anomalies "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,586 INFO HTTP Request: GET http://testserver/data/reconciliation "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,594 INFO HTTP Request: GET http://testserver/data/compliance "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,603 INFO HTTP Request: GET http://testserver/data/purpose-codes "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,614 INFO HTTP Request: GET http://testserver/data/receipt-purpose-codes "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,634 INFO HTTP Request: GET http://testserver/data/gst-valuation "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,645 INFO HTTP Request: GET http://testserver/data/compliance-checklist "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,663 INFO HTTP Request: GET http://testserver/health "HTTP/1.1 200 OK"
+ok
+test_live_then_cached_then_stale (test_api.ApiTests.test_live_then_cached_then_stale) ... 2026-12-27 19:17:39,682 INFO HTTP Request: GET http://testserver/live/rates "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,716 INFO HTTP Request: GET http://testserver/live/rates "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,733 WARNING refresh failed key=rates type=OSError
+2026-12-27 19:17:39,734 INFO HTTP Request: GET http://testserver/live/rates "HTTP/1.1 200 OK"
+ok
+test_offline_fallback (test_api.ApiTests.test_offline_fallback) ... 2026-12-27 19:17:39,741 WARNING refresh failed key=rates type=OSError
+2026-12-27 19:17:39,743 INFO HTTP Request: GET http://testserver/live/rates "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,753 WARNING refresh failed key=history:USD:90 type=OSError
+2026-12-27 19:17:39,773 INFO HTTP Request: GET http://testserver/live/history "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,779 WARNING refresh failed key=fred:DCOILBRENTEU type=RuntimeError
+2026-12-27 19:17:39,786 WARNING refresh failed key=fred:DTWEXBGS type=RuntimeError
+2026-12-27 19:17:39,792 WARNING refresh failed key=fred:VIXCLS type=RuntimeError
+2026-12-27 19:17:39,797 WARNING refresh failed key=fred:DGS10 type=RuntimeError
+2026-12-27 19:17:39,811 INFO HTTP Request: GET http://testserver/live/market "HTTP/1.1 200 OK"
+2026-12-27 19:17:39,816 WARNING refresh failed key=rbi:press_releases type=OSError
+2026-12-27 19:17:39,817 WARNING refresh failed key=rbi:notifications type=OSError
+2026-12-27 19:17:39,818 INFO HTTP Request: GET http://testserver/live/rbi-announcements "HTTP/1.1 503 Service Unavailable"
+ok
+test_rss_parse (test_api.ApiTests.test_rss_parse) ... ok
+test_shared_rate_limit_storage_exists (test_api.ApiTests.test_shared_rate_limit_storage_exists) ... ok
+test_validation (test_api.ApiTests.test_validation) ... 2026-12-27 19:17:39,829 INFO HTTP Request: GET http://testserver/live/rates?amount=-1 "HTTP/1.1 422 Unprocessable Entity"
+2026-12-27 19:17:39,834 INFO HTTP Request: GET http://testserver/live/rates?src=XXX "HTTP/1.1 422 Unprocessable Entity"
+2026-12-27 19:17:39,841 INFO HTTP Request: GET http://testserver/live/history?days=1 "HTTP/1.1 422 Unprocessable Entity"
+2026-12-27 19:17:39,848 INFO HTTP Request: GET http://testserver/data/secrets "HTTP/1.1 404 Not Found"
+ok
+2026-12-27 19:17:39,863 INFO HTTP Request: POST http://testserver/auth/login "HTTP/1.1 200 OK"
+test_fred_endpoint_with_mocked_response (test_completion_work.CompletionTests.test_fred_endpoint_with_mocked_response) ... 2026-12-27 19:17:39,889 INFO HTTP Request: GET http://testserver/live/market "HTTP/1.1 200 OK"
+ok
+test_live_history_with_mocked_frankfurter_response (test_completion_work.CompletionTests.test_live_history_with_mocked_frankfurter_response) ... 2026-12-27 19:17:39,901 INFO HTTP Request: GET http://testserver/live/history?currency=USD&days=30 "HTTP/1.1 200 OK"
+ok
+test_login_me (test_completion_work.CompletionTests.test_login_me) ... 2026-12-27 19:17:39,907 INFO HTTP Request: GET http://testserver/auth/me "HTTP/1.1 200 OK"
+ok
+test_market_intelligence_endpoint (test_completion_work.CompletionTests.test_market_intelligence_endpoint) ... 2026-12-27 19:17:39,935 INFO HTTP Request: GET http://testserver/market/intelligence?limit=10 "HTTP/1.1 200 OK"
+ok
+test_new_payment_scoring_cli (test_completion_work.CompletionTests.test_new_payment_scoring_cli) ... ok
+test_priority2_receipt_and_gst_routes (test_completion_work.CompletionTests.test_priority2_receipt_and_gst_routes) ... 2026-12-27 19:17:43,970 INFO HTTP Request: GET http://testserver/data/receipt-purpose-codes "HTTP/1.1 200 OK"
+2026-12-27 19:17:44,007 INFO HTTP Request: GET http://testserver/data/gst-valuation "HTTP/1.1 200 OK"
+2026-12-27 19:17:44,036 INFO HTTP Request: GET http://testserver/data/compliance-checklist "HTTP/1.1 200 OK"
+ok
+test_rbi_feed_urls_are_official_domain (test_completion_work.CompletionTests.test_rbi_feed_urls_are_official_domain) ... ok
+test_rbi_fetch_with_mocked_feed (test_completion_work.CompletionTests.test_rbi_fetch_with_mocked_feed) ... 2026-12-27 19:17:44,108 INFO HTTP Request: GET http://testserver/live/rbi-announcements "HTTP/1.1 200 OK"
+ok
+test_ecb_derivation (test_live_fx_schema.LiveFXSchemaTests.test_ecb_derivation) ... ok
+test_fallback_uses_standard_schema (test_live_fx_schema.LiveFXSchemaTests.test_fallback_uses_standard_schema) ... ok
+test_rejects_missing_inr (test_live_fx_schema.LiveFXSchemaTests.test_rejects_missing_inr) ... ok
+test_5000_payments (test_priority3_data.Priority3DataTests.test_5000_payments) ... ok
+test_all_payment_labels_exist (test_priority3_data.Priority3DataTests.test_all_payment_labels_exist) ... ok
+test_keys_unique (test_priority3_data.Priority3DataTests.test_keys_unique) ... ok
+test_labels_are_separate (test_priority3_data.Priority3DataTests.test_labels_are_separate) ... ok
+test_synthetic_tokens_only (test_priority3_data.Priority3DataTests.test_synthetic_tokens_only) ... ok
+test_confirmed_reference_matches_pass_amount_guardrail (test_priority4_outputs.Priority4Tests.test_confirmed_reference_matches_pass_amount_guardrail) ... ok
+test_ml_metrics_exist (test_priority4_outputs.Priority4Tests.test_ml_metrics_exist) ... ok
+test_reconciliation_output_exists (test_priority4_outputs.Priority4Tests.test_reconciliation_output_exists) ... ok
+test_reconciliation_summary_exists (test_priority4_outputs.Priority4Tests.test_reconciliation_summary_exists) ... ok
+test_scores_are_bounded (test_priority4_outputs.Priority4Tests.test_scores_are_bounded) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 4.955s
+
+OK

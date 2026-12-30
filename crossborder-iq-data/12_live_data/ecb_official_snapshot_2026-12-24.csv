@@ -1,0 +1,14 @@
+currency,inr_per_unit,observation_date,source,status,rate_type
+EUR,99.3505,2026-12-24,European Central Bank,CACHED,reference_rate
+USD,92.894343151,2026-12-24,European Central Bank,CACHED,reference_rate
+JPY,0.5735840887,2026-12-24,European Central Bank,CACHED,reference_rate
+GBP,118.672806326,2026-12-24,European Central Bank,CACHED,reference_rate
+SGD,71.5060457752,2026-12-24,European Central Bank,CACHED,reference_rate
+CNY,13.9082076911,2026-12-24,European Central Bank,CACHED,reference_rate
+AUD,60.5352790641,2026-12-24,European Central Bank,CACHED,reference_rate
+CAD,64.6728941544,2026-12-24,European Central Bank,CACHED,reference_rate
+CHF,107.417558655,2026-12-24,European Central Bank,CACHED,reference_rate
+HKD,11.8521324187,2026-12-24,European Central Bank,CACHED,reference_rate
+THB,2.7394187553,2026-12-24,European Central Bank,CACHED,reference_rate
+MYR,22.3354915582,2026-12-24,European Central Bank,CACHED,reference_rate
+KRW,0.0695965731,2026-12-24,European Central Bank,CACHED,reference_rate

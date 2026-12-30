@@ -1,0 +1,18 @@
+transaction_id,amount,currency,date,description
+TXN-901,1250.00,USD,2026-07-05,Payment for INV-1001
+TXN-902,2480.50,USD,2026-07-09,Cisco Corp ACH Payment
+TXN-903,3999.99,USD,2026-07-11,Global Tech ACH Transfer
+TXN-904,1850.00,USD,2026-07-13,Invoice INV-1004 Wire Payment
+TXN-905,2747.25,USD,2026-07-15,Sunrise Retail ACH - wire fee deduction
+TXN-906,4117.00,USD,2026-07-17,Vertex Medical Payment - short paid damage item
+TXN-907,3000.00,USD,2026-07-19,Partial Payment - Pioneer Industrial Co
+TXN-908,2500.00,USD,2026-07-22,Evergreen Foods Ltd Partial Wire
+TXN-909,15100.00,USD,2026-07-22,Combined Wire - Northwind Traders July Remittance
+TXN-910,6300.00,USD,2026-07-27,Pacific Energy Combined Payment
+TXN-911,450.00,USD,2026-07-23,Direct Deposit Ref #9922
+TXN-912,3200.00,USD,2026-07-24,Payment for INV-1011
+TXN-913,920.00,EUR,2026-07-28,Cisco Systems INV-1016
+TXN-914,545.00,USD,2026-07-29,Vertex Medical invoice
+TXN-915,100.00,USD,2026-07-30,Sunrise Retail
+TXN-916,3195.00,USD,2026-07-24,Atlas Construction - early discount taken
+TXN-917,108.00,USD,2026-07-31,Atlas Construction invoice

@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "base": "INR",
+  "quote_convention": "INR per 1 unit of foreign currency",
+  "rates": {
+    "EUR_INR": {
+      "name": "EUR_INR",
+      "value": 99.3505,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "USD_INR": {
+      "name": "USD_INR",
+      "value": 92.894343151,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "JPY_INR": {
+      "name": "JPY_INR",
+      "value": 0.5735840887,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "GBP_INR": {
+      "name": "GBP_INR",
+      "value": 118.672806326,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "SGD_INR": {
+      "name": "SGD_INR",
+      "value": 71.5060457752,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "CNY_INR": {
+      "name": "CNY_INR",
+      "value": 13.9082076911,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "AUD_INR": {
+      "name": "AUD_INR",
+      "value": 60.5352790641,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "CAD_INR": {
+      "name": "CAD_INR",
+      "value": 64.6728941544,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "CHF_INR": {
+      "name": "CHF_INR",
+      "value": 107.417558655,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "HKD_INR": {
+      "name": "HKD_INR",
+      "value": 11.8521324187,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "THB_INR": {
+      "name": "THB_INR",
+      "value": 2.7394187553,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "MYR_INR": {
+      "name": "MYR_INR",
+      "value": 22.3354915582,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    },
+    "KRW_INR": {
+      "name": "KRW_INR",
+      "value": 0.0695965731,
+      "as_of": "2026-12-24",
+      "fetched_at": null,
+      "retrieved_at": "2026-12-28T00:33:00+05:30",
+      "source": "European Central Bank euro foreign exchange reference rates",
+      "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+      "status": "fallback",
+      "rate_type": "reference_rate"
+    }
+  },
+  "source": "European Central Bank (ECB) official reference rates; cross-rates derived from the same EUR fixing",
+  "source_url": "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html",
+  "as_of": "2026-12-24",
+  "retrieved_at": "2026-12-28T00:33:00+05:30",
+  "fetched_at": null,
+  "status": "fallback",
+  "rate_type": "ECB reference rate; informational only, not an executable bank/payment-provider quote",
+  "note": "Packaged fallback snapshot. Original official observation date is preserved; this file is used only when live fetch and database cache are unavailable."
+}

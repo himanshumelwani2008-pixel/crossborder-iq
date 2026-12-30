@@ -1,0 +1,36 @@
+{
+  "folder": "12_live_data",
+  "generated_at": "2026-12-28T00:33:00+05:30",
+  "files": [
+    {
+      "file": "LIVE_DATA_REFRESH_TEST_RESULTS.md",
+      "bytes": 1288,
+      "sha256": "e785271d63bfed2c33bfc6e165da757c99f21e17d9e8e17ed597b41dbe694ce9"
+    },
+    {
+      "file": "LIVE_DATA_STATUS.json",
+      "bytes": 636,
+      "sha256": "4d4f5898ebcedae8921dee2b82ccd52d95f0c7542c93ce78dcd53433fa8dcebb"
+    },
+    {
+      "file": "README.md",
+      "bytes": 2758,
+      "sha256": "afe718c89ee3d1cbe54b2c6ffae73b10127f4f41257c32092df8806f96026221"
+    },
+    {
+      "file": "UPDATE_REPORT_2026-12-28.md",
+      "bytes": 1349,
+      "sha256": "af1040cdaebaa615681a909a5f7a58ca8682c83ceb20d8095871d84bf94c653a"
+    },
+    {
+      "file": "ecb_official_snapshot_2026-12-24.csv",
+      "bytes": 1016,
+      "sha256": "e8812d315f31bc29877dfba4f49dce7f21d9f73d1173121816bfc7474e46af3e"
+    },
+    {
+      "file": "ecb_official_snapshot_2026-12-24.json",
+      "bytes": 6671,
+      "sha256": "55c3845525e9ae072a056b5bf9947f6ce1b2132209f40443e7ffef9e59ce8501"
+    }
+  ]
+}

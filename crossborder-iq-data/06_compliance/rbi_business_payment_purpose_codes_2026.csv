@@ -1,0 +1,21 @@
+group,group_name,purpose_code,official_description,crossborder_iq_use_case,source_url
+01,Imports,S0101,Advance payment against imports,Direct import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+01,Imports,S0102,Payment towards imports - settlement of invoice,Direct import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+01,Imports,S0104,Intermediary trade,Intermediary / transit trade,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+02,Transportation,S0203,Freight on imports - shipping companies,Import freight,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+02,Transportation,S0209,Freight on imports - airline companies,Import freight,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+06,Insurance Service,S0602,Freight insurance relating to import and export of goods,Trade insurance,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+07,Financial Services,S0701,"Financial intermediation; bank, collection and LC charges",Bank / payment charges,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+08,Computer & Information Services,S0802,Software implementation / consultancy,Software service import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+08,Computer & Information Services,S0803,Database and data processing charges,IT service import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+08,Computer & Information Services,S0804,Repair and maintenance of computer and software,IT service import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+09,Royalties & License Fees,S0902,"Payment for use through licensing arrangements of originals, prototypes, patents, copyrights, trademarks and processes",Licence / IP payment,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+10,Other Business Services,S1002,Trade-related services - commission on exports / imports,Trade commission,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+10,Other Business Services,S1004,Legal services,Professional service import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+10,Other Business Services,S1005,"Accounting, auditing, bookkeeping and tax consulting services",Professional service import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+10,Other Business Services,S1006,Business and management consultancy and public relations services,Professional service import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+10,Other Business Services,S1007,"Advertising, trade fair, market research and public opinion polling services",Professional service import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+10,Other Business Services,S1008,Research and development services,Professional service import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+10,Other Business Services,S1009,"Architectural, engineering and other technical services",Professional service import,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+10,Other Business Services,S1019,Other services not included elsewhere,Other business service - AD confirmation required,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf
+15,Others,S1501,Refunds / rebates / reduction in invoice value on account of exports,Refund / adjustment,https://www.rbi.org.in/upload/notification/pdfs/52221.pdf

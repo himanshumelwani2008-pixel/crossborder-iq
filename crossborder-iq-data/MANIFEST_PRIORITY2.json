@@ -1,0 +1,402 @@
+{
+  "generated_at_utc": "2026-12-26T17:24:20.227895+00:00",
+  "source_archive": "CrossBorderIQ_Priority1_Completed.zip",
+  "files": {
+    "01_fx_rates/fx_inr_per_unit_daily.csv": {
+      "bytes": 408552,
+      "sha256": "8b39e5d438db73b33c9e7c6336a2cf8426e1c1996ee5b7823cf1f59ed0c49ec3"
+    },
+    "01_fx_rates/fx_provider_comparison_daily.csv": {
+      "bytes": 242357,
+      "sha256": "1806e15354f32cc7e6437b845030d35d94f44bc2a995a66a051e0db5598555ad"
+    },
+    "01_fx_rates/fx_provider_comparison_summary.json": {
+      "bytes": 625,
+      "sha256": "f73a5d598b7b3409a81312679f110d4fa423573e0f4851dc38d4873b1eef4d76"
+    },
+    "01_fx_rates/latest_rates_fallback.json": {
+      "bytes": 428,
+      "sha256": "21b66e070de013d654b4a8bf100eede9f6ab76e5a66ab31d88ab36cccbff7b14"
+    },
+    "01_fx_rates/reference_snapshot_2026-12-24.json": {
+      "bytes": 637,
+      "sha256": "415f8c015bbadaf6217de7e9ac26a7ce69f7f1d3145249747e227fc1fe5a32de"
+    },
+    "01_fx_rates/usd_inr_fed_h10_daily.csv": {
+      "bytes": 114065,
+      "sha256": "f743c00d5ff866ab19f7cef804d91c491847d35063477038bb01686231523e31"
+    },
+    "02_market_drivers/event_window_observations.csv": {
+      "bytes": 38240,
+      "sha256": "b84b690a4ea932d285070ef7a1dc4c41b49ccce7bee3974b3d3b7497649599a6"
+    },
+    "02_market_drivers/events.csv": {
+      "bytes": 4983,
+      "sha256": "f06427fb72af514b5e9a8afa7b12f7626db61fa882cb9dd9454f3aab5e27195b"
+    },
+    "02_market_drivers/events_audited.csv": {
+      "bytes": 13249,
+      "sha256": "c2d1eb5dcfd378ce739a47da9d3045a2db8dcec9445184410e68b41b3fd3287f"
+    },
+    "02_market_drivers/india_policy_uncertainty_monthly.csv": {
+      "bytes": 4413,
+      "sha256": "cad681caa91803d07409db81d576ff60eb514053e27b1e045de170751d727850"
+    },
+    "02_market_drivers/market_driver_correlation_summary.csv": {
+      "bytes": 662,
+      "sha256": "887987e0a92c885b6a7112af7671664e4a5d725dcfbd862c3f6e6491f75ac039"
+    },
+    "02_market_drivers/market_driver_return_correlations.csv": {
+      "bytes": 859,
+      "sha256": "a629188127373fa692276df9a72b482d2f87918fbbe304c18dbe0302310353ac"
+    },
+    "02_market_drivers/market_drivers_daily.csv": {
+      "bytes": 176106,
+      "sha256": "9673b7fe64a481150fd590775a816c9ff2d0bbbb31ddf5a1bc6666bb0c48a905"
+    },
+    "02_market_drivers/market_intelligence_features_daily.csv": {
+      "bytes": 851779,
+      "sha256": "fa058180f45a2d02474060c285df888bee45ec98b4cf9d7d3390332e5dfbab9f"
+    },
+    "03_payment_costs/worldbank_rpw_india_corridors.csv": {
+      "bytes": 4383068,
+      "sha256": "5818f66bca1fe630e349caa280390ca5aab8a73d82748bb9e15523c1837796b5"
+    },
+    "03_payment_costs/worldbank_rpw_india_summary.csv": {
+      "bytes": 139973,
+      "sha256": "bc5d95ad4e170a7f3eed4870a1d1f7b0d9a755e69f62c96b2230f1bd99c523e2"
+    },
+    "03_payment_costs/worldbank_rpw_sent_from_india.csv": {
+      "bytes": 237409,
+      "sha256": "95985109640c019f06c8c9d14b9e3bb3062969586aa3748fdba6aa0e093eff4e"
+    },
+    "04_india_trade/worldbank_india_trade_indicators.csv": {
+      "bytes": 18730,
+      "sha256": "92efff677f6a85a3a2a13a9300533ddb1217190da5d851ea3d05236affae01d2"
+    },
+    "05_calendars/public_holidays_us_gb_de_sg_2024_2027.csv": {
+      "bytes": 11647,
+      "sha256": "abdee3fa21befa1a02cddf7e9cbefb64cf365644c23bef9e1589e031b65ef118"
+    },
+    "06_compliance/GST_FX_VALUATION_NOTES.md": {
+      "bytes": 1806,
+      "sha256": "37de3e5bce16d7ace91120c2b90e4871d8343b1746906d5886713598998d9140"
+    },
+    "06_compliance/LEGACY_DATA_AUDIT.md": {
+      "bytes": 1332,
+      "sha256": "3f697977222fecc6e066d36c2adeb025bda05e83a53de5f775e8d2d13267258c"
+    },
+    "06_compliance/PRIORITY2_COMPLETION_REPORT.md": {
+      "bytes": 3389,
+      "sha256": "37bb8a3a532cd3c37b1b5eb283c76e6513f6d6a6b1855aa127eac6c26888e5a9"
+    },
+    "06_compliance/compliance_checklist.yaml": {
+      "bytes": 1564,
+      "sha256": "9e913d437cefca6817b6ec7eaaf81a2905191ce5cfd84dc74c48a9ee4e248992"
+    },
+    "06_compliance/compliance_checklist_v2.yaml": {
+      "bytes": 3803,
+      "sha256": "1d5e6c9b2c6a2931aed4501e68207bea37659730bfe9243886d9560b6dc2886f"
+    },
+    "06_compliance/fema_2026_import_payment_rules.csv": {
+      "bytes": 2022,
+      "sha256": "36c52f99cc32b2fda9b27e637952804a35160d70e74b278e9118d15dd5f035b2"
+    },
+    "06_compliance/fema_trade_rules_2026_v2.csv": {
+      "bytes": 4585,
+      "sha256": "fd4297b960303e078bb36bbf6673789843d0357965844ccc8f658da668b0ea3a"
+    },
+    "06_compliance/gst_currency_conversion_slabs.csv": {
+      "bytes": 451,
+      "sha256": "79b3e4a0f608c13f967eab8599c7d6bd0dc597ebaad29ba6742aa258f23ae32e"
+    },
+    "06_compliance/gst_rule34_fx_valuation.csv": {
+      "bytes": 825,
+      "sha256": "f6dc2505abcceec00d5e2ebf1699f0e89a207954dddd32b67a93b6bbfcb07c63"
+    },
+    "06_compliance/priority2_official_source_register.csv": {
+      "bytes": 1445,
+      "sha256": "3d9752682bcb385de1185f9acf4d7a7c7fd62b734c0647955be3063a0f4978ff"
+    },
+    "06_compliance/priority2_regulatory_change_log.csv": {
+      "bytes": 2565,
+      "sha256": "2dc154be96b4ba12f9154e9690505feb40d9d2c62ea1b576fc896cf8ae100353"
+    },
+    "06_compliance/rbi_business_payment_purpose_codes_2026.csv": {
+      "bytes": 3339,
+      "sha256": "080f606983019cb05e6eb2c7f2b311af738aa14fb55157602c3e267a45ed4804"
+    },
+    "06_compliance/rbi_business_receipt_purpose_codes_2026.csv": {
+      "bytes": 1740,
+      "sha256": "70819072cb1a277df28b9a46530db1cdb72ef2a2d85d27882fceebd9d0947a31"
+    },
+    "06_compliance/rbi_purpose_codes_business_payments.csv": {
+      "bytes": 6249,
+      "sha256": "d6078db085029f09750341f98ffef7e8a465f931f3ac633d4f78dec28ab67e70"
+    },
+    "07_synthetic_demo_data/bank_statement.csv": {
+      "bytes": 8292,
+      "sha256": "8de4f1a26a5367557e08547bdf654f42d36d1ba5f6855034e3900027521ded94"
+    },
+    "07_synthetic_demo_data/bank_statement_answer_key.csv": {
+      "bytes": 5715,
+      "sha256": "30c101da1ae6e9217597681479d82d6f5aec040c38aed61b338c7b84d4c446a9"
+    },
+    "07_synthetic_demo_data/invoices.csv": {
+      "bytes": 34222,
+      "sha256": "4e39b3a05a9258ef29a99d1812aaf6525d1d61e1ea4b8da859039a5af23980be"
+    },
+    "07_synthetic_demo_data/payments.csv": {
+      "bytes": 86708,
+      "sha256": "74ab12d1be9fab2a5ed602d499a5fc11c2f90c00e245c1a5e962b24c971eb101"
+    },
+    "07_synthetic_demo_data/planted_problems.csv": {
+      "bytes": 1426,
+      "sha256": "082980a35be0c46009623eabdfe32bbafa395328e22bf5df092f4d28491d6b98"
+    },
+    "07_synthetic_demo_data/providers.json": {
+      "bytes": 1215,
+      "sha256": "d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74"
+    },
+    "07_synthetic_demo_data/suppliers.csv": {
+      "bytes": 1220,
+      "sha256": "c2f11517f4cfdd67dbed8f7ee0d1922e7d60b8ded380e69a915ce494fc42b09d"
+    },
+    "08_similar_github_projects/data/Breznik1__bank-ledger-reconciler/LICENSE": {
+      "bytes": 1071,
+      "sha256": "629b3c32f78f56f61c36e51f4bf535f6be4e8f3f52d073a97b07dd651fbcf0d4"
+    },
+    "08_similar_github_projects/data/Breznik1__bank-ledger-reconciler/samples/bank_sample.csv": {
+      "bytes": 329,
+      "sha256": "8eda8891ee8a5e76db5fb62fe4e83c3e450647d03ccf53253ec04e13846928b6"
+    },
+    "08_similar_github_projects/data/Breznik1__bank-ledger-reconciler/samples/ledger_sample.csv": {
+      "bytes": 342,
+      "sha256": "0fff3e9c0f0928c22a6a42ea18247ff673d2951c1a2f89bd37c73866001fadd8"
+    },
+    "08_similar_github_projects/data/GabrielBuck__fraudlens/LICENSE": {
+      "bytes": 1079,
+      "sha256": "72690b3502dbb6dd0d81099f06cf6e0db54972da449404acf848848a1b89961f"
+    },
+    "08_similar_github_projects/data/GabrielBuck__fraudlens/data/samples/transactions.csv": {
+      "bytes": 694,
+      "sha256": "8a79d0f4f47f85abef11703c2b4dc807d19ce596fc0fedcda188977c950d4710"
+    },
+    "08_similar_github_projects/data/Maksim2405__reconcileflow/LICENSE": {
+      "bytes": 1069,
+      "sha256": "07b81dab733bb78893f4aa8e0409498f59343955f8a088d0d25c82c884219c63"
+    },
+    "08_similar_github_projects/data/Maksim2405__reconcileflow/sample_invoices.csv": {
+      "bytes": 668,
+      "sha256": "74ee4ed8e814dfa9081391baad1e53fc7e837d058c3a3562b733c0f2bfbac3ce"
+    },
+    "08_similar_github_projects/data/Maksim2405__reconcileflow/sample_payments.csv": {
+      "bytes": 755,
+      "sha256": "efbd1bb3fc0727273f9870b8b571aca04ca9b9b402d4b038ca200c91bb0447aa"
+    },
+    "08_similar_github_projects/data/NilanjanaGhosh09__kavach-upi-fraud-guard/LICENSE": {
+      "bytes": 1072,
+      "sha256": "0cc199bde017f96c36ae276cc090f51e1d4c9eb8b3618246634351a51115e182"
+    },
+    "08_similar_github_projects/data/NilanjanaGhosh09__kavach-upi-fraud-guard/decisions.csv": {
+      "bytes": 642,
+      "sha256": "37f77a2d16e27c9f884c4b636de9bb75300e6b61520d49990fc07b010e54b260"
+    },
+    "08_similar_github_projects/data/NilanjanaGhosh09__kavach-upi-fraud-guard/payments.csv": {
+      "bytes": 276116,
+      "sha256": "81c037455b2853887ae6e7d89302dc04dde565e6dac316040ef2003b4383c638"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/LICENSE": {
+      "bytes": 1072,
+      "sha256": "f188c0b6dc9a24dea054a04fe99ff948ac3e7221cb92f2ad45e919d3e4d6452e"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/dev/bank_records.jsonl": {
+      "bytes": 129719,
+      "sha256": "48f3c9c07f319052292abe49937b6fb7055d8ceea257a7ae10976abe017428ad"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/dev/orders.jsonl": {
+      "bytes": 136620,
+      "sha256": "f8b91db3b98be1224415ee458a3d813f5f00446317ea8d2611d86c5920ac7055"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/dev/payments.jsonl": {
+      "bytes": 203377,
+      "sha256": "eac30406907fc021048cbada36168869850f4f5b5110430fa9013cc0feb67440"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/dev/refunds.jsonl": {
+      "bytes": 8022,
+      "sha256": "cbf82da9bdbba7f5bd2fe1d454756764beb94274d7326a65a388bfaa0dd0048b"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/dev/settlements.jsonl": {
+      "bytes": 350254,
+      "sha256": "15f634ca0e607b777529190d88e468ff24077be6423a48df0fc71d9aa8846c31"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/frozen-eval/bank_records.jsonl": {
+      "bytes": 137088,
+      "sha256": "640a164cd2583c2c8731f77a6047d6358966ffb03c36939b560fe235002618f4"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/frozen-eval/orders.jsonl": {
+      "bytes": 144937,
+      "sha256": "673480600ace493722daa95e8b828f1ce464a0914b054cbd2f9f49b6de9e4c6c"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/frozen-eval/payments.jsonl": {
+      "bytes": 220871,
+      "sha256": "19777ce21b52f686b23bda1559de5d47047bb28baa3610db491224921198f5cc"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/frozen-eval/refunds.jsonl": {
+      "bytes": 8870,
+      "sha256": "d6e73b3d426bf08e0e9de377a0b27062f7b8e935acf5700ee306533b9ea11ffc"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/datasets/frozen-eval/settlements.jsonl": {
+      "bytes": 367383,
+      "sha256": "3abf3054bce7b63d596edb6d60aebff69d6f30bea8dfddf64ca6f6c3afba6f32"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/ground_truth/dev.jsonl": {
+      "bytes": 533775,
+      "sha256": "70c5fe088bab13da535a2b7581deb454807b94a104ee8d628811288cf09f5984"
+    },
+    "08_similar_github_projects/data/Somsubhra-Nandi__finrecon/benchmark/ground_truth/frozen-eval.jsonl": {
+      "bytes": 587142,
+      "sha256": "f0243775e5d942cf43e07f457c34a4f088b03a4a6f6c0118c045606e23341c15"
+    },
+    "08_similar_github_projects/data/mdansaridw__AR-Cash-Reconciliation/LICENSE": {
+      "bytes": 1075,
+      "sha256": "f6acbb3c9d2fb24045f6b7317eeaf39738d46fe59a8493198cbc808ce1154a98"
+    },
+    "08_similar_github_projects/data/mdansaridw__AR-Cash-Reconciliation/data/bank_transactions.csv": {
+      "bytes": 1088,
+      "sha256": "56d26ee973caf050b00261efbed8f56f69afa3d37baddfd1d9f93b5bc31b40ad"
+    },
+    "08_similar_github_projects/data/mdansaridw__AR-Cash-Reconciliation/data/invoices.csv": {
+      "bytes": 1109,
+      "sha256": "eda999beeb0b3b49c98dda1932d3ef33d2f4fc8aac67bd5ca4fc03446acee1a3"
+    },
+    "08_similar_github_projects/data/mdansaridw__AR-Cash-Reconciliation/data/reconciliation_report.csv": {
+      "bytes": 3715,
+      "sha256": "edf036acba7757a029193e0a6ea0fa51bd03aa8ae678a2f7e37fa21e73ca4f70"
+    },
+    "08_similar_github_projects/data/realtonkaa__invoice-payment-matcher/LICENSE": {
+      "bytes": 1067,
+      "sha256": "628d01042ed658e374c195bdfa91dd43c1c9669b98ad67df7475294113d0bd5f"
+    },
+    "08_similar_github_projects/data/realtonkaa__invoice-payment-matcher/examples/demo_bank_statement.csv": {
+      "bytes": 473,
+      "sha256": "734fd5de3ce2331b97bc13658b98081007e83b41dd53a913b0a0000862b76510"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/LICENSE": {
+      "bytes": 10287,
+      "sha256": "96bd8666cb191d86e4108d674120391148d050afaaed373dbcca29d41af310e4"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/LICENSE-APACHE": {
+      "bytes": 10287,
+      "sha256": "96bd8666cb191d86e4108d674120391148d050afaaed373dbcca29d41af310e4"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/LICENSE-MIT": {
+      "bytes": 1075,
+      "sha256": "0bbbd45c3890a3dbdc4614f1dac05de29053165039aedf71ffc7adb85e2ad810"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/camt.053.001.02.xml": {
+      "bytes": 3389,
+      "sha256": "d50eddff97d88cbd2fdea812e26c11c21e94fa4714961d473aa9be815b6bbc20"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/eval/european_format.json": {
+      "bytes": 824,
+      "sha256": "25d097795c56a8952cb6f8dba2269b934237f0f6261af02fa58a57f307a60435"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/eval/same_day_duplicates.json": {
+      "bytes": 842,
+      "sha256": "fcb818de18c5ac943ff1b1056693a44ea8c06985ee9fe86ef4136e903fdc837d"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/eval/single_currency_checking.json": {
+      "bytes": 1155,
+      "sha256": "30cb93bb5b98defc7885113424df21ed2f18d803ac9507e0b415b7304b038a5e"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/golden/camt053_duplicate_same_day.xml": {
+      "bytes": 1307,
+      "sha256": "1018a879eabbb36d955fc7212189f225dfda78acf01070f4e6e528153e469b8e"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/golden/camt053_garbled_amount.xml": {
+      "bytes": 644,
+      "sha256": "9d2780b3620d0f46ddda7b088ef033805bf96c9d7f08658c582b8cd8d436240b"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/golden/camt053_multicurrency.xml": {
+      "bytes": 2955,
+      "sha256": "3727b47a50fcbacfbdd01b80abee465b596a11887c093e1654c49103ed4853d6"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/golden/camt053_no_namespace.xml": {
+      "bytes": 1208,
+      "sha256": "1aadaf11c94fabb74a615ca9aca8b4e981428a3d871c4c6cf6faf5d15cec16d2"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/golden/csv_european_decimals.csv": {
+      "bytes": 235,
+      "sha256": "fea194b26a0972317e30f53b743d45e471c243b417a8149f076150084b12fae6"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/golden/csv_french_headers.csv": {
+      "bytes": 175,
+      "sha256": "f49ba7787d3e0871b23851ce15d98b33ab27820fb5f44d4bada10c1045b717e4"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/golden/csv_garbled_amount.csv": {
+      "bytes": 99,
+      "sha256": "11a14d15a61e17f603438410c21f98289fa421e50b7330b0049708b3e165d8c9"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/golden/csv_spanish_headers.csv": {
+      "bytes": 243,
+      "sha256": "e8786ba70f726ec761667b74cdbb311be9bd0b30d7a65d2bb0c0c6fbf9571d42"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/pain.001.001.03.xml": {
+      "bytes": 9136,
+      "sha256": "ada377355f688783fc56bb708532a0c4e2ee5e8662c74d6d37e0f0db701ef5de"
+    },
+    "08_similar_github_projects/data/sebastienrousseau__bankstatementparser/tests/test_data/sample.mt940": {
+      "bytes": 200,
+      "sha256": "dd8b7de0fbe1b828584d35000423f94a4b5c08ff51bff40ce94625b153b9982f"
+    },
+    "08_similar_github_projects/projects.csv": {
+      "bytes": 3204,
+      "sha256": "e4299f28604f03f14cb5017bd6249847ae510505cbce3ffc355030b7ae048dc1"
+    },
+    "09_priority1_automation/PRIORITY1_COMPLETION_REPORT.md": {
+      "bytes": 4580,
+      "sha256": "1558026e3ce7f45ba00e6777aa76c36d8b4d66e5da2faa83d78571f2d75cb58a"
+    },
+    "09_priority1_automation/data_quality_report.json": {
+      "bytes": 1815,
+      "sha256": "16d9471ccf34a8f0b9abd1f5245e63d8f51cdc679730ed0ef13b03fcd5080f53"
+    },
+    "09_priority1_automation/priority1_sources.csv": {
+      "bytes": 1201,
+      "sha256": "cac5f8427e0ab4871d4365681d8c29e2d27071366d9fa8719b3b7900027e9633"
+    },
+    "09_priority1_automation/refresh_fx_rates.py": {
+      "bytes": 3189,
+      "sha256": "430c4bced87da5a665a5ba40ae1eeaa999f5bbf79a5f8351713566a0c47d73c1"
+    },
+    "09_priority1_automation/validate_fx_sources.py": {
+      "bytes": 1205,
+      "sha256": "a95501f996dee5d10c98ccccfbc57fa3e7871f3193eebbf47f7a6a675ee21a0b"
+    },
+    "DATA_DICTIONARY.md": {
+      "bytes": 10272,
+      "sha256": "708f8960f90c461ad864503c14fb14dfa24e38255fff3c5adec13e7620194c4e"
+    },
+    "HACKATHON_BRIEF.md": {
+      "bytes": 1550,
+      "sha256": "38add2fcd0b73f15a170551026d225e83dc13ecd758f2427c457e9170776a426"
+    },
+    "MANIFEST_PRIORITY1.json": {
+      "bytes": 16886,
+      "sha256": "03a385346af668b04bef1ef1bc9c581bbc5b1d7ac3e207c64f6d75a89ce9dca6"
+    },
+    "README.md": {
+      "bytes": 5753,
+      "sha256": "d68299c0a2b2e04bc831afb717bf62db4a730770b3ec05af3196d6b3ed86337c"
+    },
+    "SOURCES.csv": {
+      "bytes": 6215,
+      "sha256": "8876ac27f0761cf1b8c03db2ae15285fc75867ba51c3c08c6871935e822d6018"
+    },
+    "scripts/refresh_fx_rates.py": {
+      "bytes": 3189,
+      "sha256": "430c4bced87da5a665a5ba40ae1eeaa999f5bbf79a5f8351713566a0c47d73c1"
+    }
+  }
+}

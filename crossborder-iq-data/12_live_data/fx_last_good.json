@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "base": "INR",
+  "quote_convention": "INR per 1 unit of foreign currency",
+  "rates": {
+    "USD_INR": {
+      "name": "USD_INR",
+      "value": 93.4958321626,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "GBP_INR": {
+      "name": "GBP_INR",
+      "value": 119.4971150854,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "SGD_INR": {
+      "name": "SGD_INR",
+      "value": 71.8582637489,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "JPY_INR": {
+      "name": "JPY_INR",
+      "value": 0.5750979376,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "CNY_INR": {
+      "name": "CNY_INR",
+      "value": 13.9899796791,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "AUD_INR": {
+      "name": "AUD_INR",
+      "value": 60.7802605943,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "CAD_INR": {
+      "name": "CAD_INR",
+      "value": 65.1559950395,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "CHF_INR": {
+      "name": "CHF_INR",
+      "value": 108.0713435098,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "HKD_INR": {
+      "name": "HKD_INR",
+      "value": 11.9267255284,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "THB_INR": {
+      "name": "THB_INR",
+      "value": 2.7466088871,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "MYR_INR": {
+      "name": "MYR_INR",
+      "value": 22.4347132327,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    },
+    "KRW_INR": {
+      "name": "KRW_INR",
+      "value": 0.0698041368,
+      "as_of": "2026-12-28",
+      "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+      "source": "European Central Bank via Frankfurter provider=ECB",
+      "source_url": "https://frankfurter.dev/",
+      "status": "live",
+      "rate_type": "reference_rate"
+    }
+  },
+  "source": "European Central Bank via Frankfurter provider=ECB",
+  "source_url": "https://frankfurter.dev/",
+  "as_of": "2026-12-28",
+  "fetched_at": "2026-12-29T10:41:53.635514+00:00",
+  "status": "live",
+  "rate_type": "reference_rate",
+  "note": "Reference rates only; not executable provider quotes."
+}

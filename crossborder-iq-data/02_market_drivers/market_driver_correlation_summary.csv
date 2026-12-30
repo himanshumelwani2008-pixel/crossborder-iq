@@ -1,0 +1,6 @@
+driver,pearson_correlation_with_usd_inr_daily_return,observations,interpretation_note
+brent_return_pct,-0.026997772222890733,3068,Descriptive association only; not causal evidence or a trading signal.
+usd_broad_index_return_pct,0.3468182579255759,3068,Descriptive association only; not causal evidence or a trading signal.
+vix_change_pct,0.14686321853013465,3068,Descriptive association only; not causal evidence or a trading signal.
+us_2y_change_pp,-0.028883688246425048,2861,Descriptive association only; not causal evidence or a trading signal.
+us_10y_change_pp,-0.04383405590143245,2861,Descriptive association only; not causal evidence or a trading signal.
