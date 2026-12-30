@@ -66,10 +66,12 @@ Main features:
   configurations raise `ValueError` with a plain message.
 - **Ready for integration**: plain Python with no web framework, database or
   network calls. Provider configurations and the mid-market rate are inputs.
-- **Multi-currency provider configurations**: `get_provider_configs(currency)`
-  returns the four synthetic providers for USD, EUR, GBP or SGD, with fees in
-  that currency. The same nominal fees are used in every currency; this is a
-  prototype assumption, not real pricing.
+- **One pricing source, multi-currency**: provider prices live only in
+  `crossborder-iq-data/07_synthetic_demo_data/providers.json` (synthetic,
+  fixed and intermediary fees in USD). `get_provider_configs(currency,
+  usd_inr_rate=..., invoice_inr_rate=...)` loads it and converts those fees
+  into the invoice currency (USD, EUR, GBP or SGD). Exchange rates are inputs
+  (INR per 1 unit); nothing is fetched.
 
 ```python
 from backend.cost_engine import compare_routes
@@ -84,7 +86,8 @@ python -m pytest tests/test_cost_engine.py tests/test_provider_configs.py -v
 ```
 
 See [docs/cost_engine.md](docs/cost_engine.md) for formulas, worked examples,
-the multi-currency configurations and the Backend C integration guide.
+the canonical pricing and currency conversion, and the Backend C
+integration guide.
 
 ### Backend A – Arrival Estimator (Module 2)
 
