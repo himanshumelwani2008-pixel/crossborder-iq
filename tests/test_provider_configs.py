@@ -32,9 +32,12 @@ from backend.cost_engine import calculate_payment_cost, compare_routes
 from backend.cost_models import CostComparison, CostQuote, Invoice, ProviderConfig
 from backend.provider_configs import (
     DEFAULT_PROVIDERS_PATH,
+    PRICING_APPROVED_CURRENCIES,
     SUPPORTED_CURRENCIES,
     CanonicalPricing,
+    CanonicalProvider,
     convert_usd_fee,
+    get_canonical_provider,
     get_provider_configs,
     load_canonical_pricing,
 )
@@ -48,6 +51,11 @@ CANONICAL_PATH = REPO_ROOT / "crossborder-iq-data" / "07_synthetic_demo_data" / 
 DATA_TEAM_SOURCE_SHA256 = "d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74"
 CURRENCIES = ("USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD")
 NON_USD = CURRENCIES[1:]
+#: Currencies whose provider pricing get_provider_configs produces.
+PRICED = ("USD", "EUR", "GBP", "SGD", "JPY")
+#: Supported by the conversion, but converted-fee pricing awaits written
+#: Data-team approval: get_provider_configs refuses them.
+PENDING = ("AED", "AUD", "CAD")
 #: Invoice amount per currency: 1,000 units, or ¥150,000 for JPY.
 AMOUNTS = {c: Decimal("1000") for c in CURRENCIES} | {"JPY": Decimal("150000")}
 #: Illustrative rates, INR per 1 unit of each currency. Test fixtures only.
@@ -149,9 +157,28 @@ INR_FIELDS = EXPECTED_FIELDS[:7] + ("total_fee_cost_inr",)
 
 
 def configs(currency: str) -> list[ProviderConfig]:
-    return get_provider_configs(
-        currency, usd_inr_rate=USD_INR, invoice_inr_rate=RATES[currency]
-    )
+    """Provider configs for ``currency`` at the fixture rates.
+
+    For AED, AUD and CAD, ``get_provider_configs`` refuses to produce
+    pricing until the Data team approves it (``TestPricingApproval``). Their
+    rows still check the conversion formula and the engine: the configs are
+    built here from ``convert_usd_fee`` exactly as ``get_provider_configs``
+    would build them once approved. They are hypothetical, never served.
+    """
+    if currency in PRICED:
+        return get_provider_configs(currency, usd_inr_rate=USD_INR, invoice_inr_rate=RATES[currency])
+    return [
+        ProviderConfig(
+            provider_name=p.provider_name,
+            fx_markup=p.fx_markup,
+            fixed_fee=convert_usd_fee(p.fixed_fee_usd, USD_INR, RATES[currency]),
+            percentage_fee=p.percentage_fee,
+            intermediary_fee=convert_usd_fee(p.intermediary_fee_usd, USD_INR, RATES[currency]),
+            fee_currency=currency,
+            provider_id=p.provider_id,
+        )
+        for p in load_canonical_pricing().providers
+    ]
 
 
 def compare(currency: str) -> CostComparison:
@@ -394,8 +421,8 @@ class TestUsdUnchanged:
     def test_usd_results_match_engine_with_canonical_values(self) -> None:
         """The config layer adds nothing for USD: same result as building configs by hand."""
         by_hand = [
-            ProviderConfig(name, Decimal(m), Decimal(f), Decimal(p), Decimal(i), "USD")
-            for name, m, f, p, i in CANONICAL.values()
+            ProviderConfig(name, Decimal(m), Decimal(f), Decimal(p), Decimal(i), "USD", pid)
+            for pid, (name, m, f, p, i) in CANONICAL.items()
         ]
         invoice = Invoice("X", Decimal("12000"), "USD")
         assert compare_routes(invoice, configs("USD"), USD_INR, Decimal("0.18")) == compare_routes(
@@ -471,12 +498,12 @@ class TestConversion:
 
 
 class TestRateValidation:
-    @pytest.mark.parametrize("currency", CURRENCIES)
+    @pytest.mark.parametrize("currency", PRICED)
     def test_missing_usd_rate(self, currency: str) -> None:
         with pytest.raises(ValueError, match="USD/INR rate is missing"):
             get_provider_configs(currency, usd_inr_rate=None, invoice_inr_rate=RATES[currency])  # type: ignore[arg-type]
 
-    @pytest.mark.parametrize("currency", NON_USD)
+    @pytest.mark.parametrize("currency", PRICED[1:])
     def test_missing_invoice_currency_rate(self, currency: str) -> None:
         with pytest.raises(ValueError, match=f"{currency}/INR rate is missing"):
             get_provider_configs(currency, usd_inr_rate=USD_INR)
@@ -577,13 +604,128 @@ class TestCostEngineIntegration:
         assert quote.total_additional_cost_inr == Decimal(total)
         assert quote.total_rupee_outlay == Decimal(debit)
 
-    def test_cost_quote_fields_unchanged(self) -> None:
+    def test_cost_quote_fields_backward_compatible(self) -> None:
+        """The original 13 fields in their original order; provider_id only appended."""
         assert [f.name for f in fields(CostQuote)] == [
             "provider_name", "invoice_amount", "invoice_currency", "mid_market_rate",
             "fx_markup_cost_inr", "fixed_fee_inr", "percentage_fee_inr",
             "intermediary_fee_inr", "tax_amount_inr", "total_fee_cost_inr",
             "total_additional_cost_inr", "total_rupee_outlay", "true_cost_percentage",
+            "provider_id",
         ]
+        assert [f.name for f in fields(ProviderConfig)][-1] == "provider_id"
+        # Positional construction written before provider_id existed still works.
+        old_style = ProviderConfig("P", Decimal("0"), Decimal("0"), Decimal("0"), Decimal("0"), "USD")
+        assert old_style.provider_id is None
+        quote = calculate_payment_cost(Invoice("X", Decimal("1"), "USD"), old_style, USD_INR, Decimal("0.18"))
+        assert quote.provider_id is None and quote.provider_name == "P"
+
+
+# ---------------------------------------------------------------------------
+# E2. Provider identity on every quote, and provider lookup
+# ---------------------------------------------------------------------------
+
+
+class TestProviderIdentityOnQuotes:
+    @pytest.mark.parametrize("currency", PRICED)
+    def test_configs_carry_canonical_id(self, currency: str) -> None:
+        assert [(c.provider_id, c.provider_name) for c in configs(currency)] == [
+            (pid, v[0]) for pid, v in CANONICAL.items()
+        ]
+
+    @pytest.mark.parametrize("currency", PRICED)
+    def test_every_quote_has_id_and_name(self, currency: str) -> None:
+        quotes = compare(currency).quotes
+        assert sorted((q.provider_id, q.provider_name) for q in quotes) == sorted(
+            (pid, v[0]) for pid, v in CANONICAL.items()
+        )
+        assert all(isinstance(q.provider_id, str) and q.provider_id for q in quotes)
+
+    @pytest.mark.parametrize("currency", PRICED)
+    def test_id_does_not_change_any_amount(self, currency: str) -> None:
+        """Identity is carried, never priced: removing the id gives the same numbers."""
+        with_id = compare(currency)
+        without = compare_routes(
+            Invoice(f"INV-{currency}", AMOUNTS[currency], currency),
+            [replace(c, provider_id=None) for c in configs(currency)],
+            RATES[currency],
+            load_canonical_pricing().tax_rate,
+        )
+        assert [replace(q, provider_id=None) for q in with_id.quotes] == list(without.quotes)
+
+    @pytest.mark.parametrize("bad", [5, b"BANK", ["BANK"]])
+    def test_provider_id_must_be_text(self, bad: Any) -> None:
+        with pytest.raises(ValueError, match="provider_id must be text"):
+            ProviderConfig("P", Decimal("0"), Decimal("0"), Decimal("0"), Decimal("0"), "USD", bad)
+
+    def test_lookup_each_provider_exactly(self) -> None:
+        for pid, (name, m, f, p, i) in CANONICAL.items():
+            provider = get_canonical_provider(pid)
+            assert isinstance(provider, CanonicalProvider)
+            assert (provider.provider_id, provider.provider_name) == (pid, name)
+            assert (provider.fx_markup, provider.fixed_fee_usd, provider.percentage_fee,
+                    provider.intermediary_fee_usd) == tuple(map(Decimal, (m, f, p, i)))
+
+    @pytest.mark.parametrize("unknown", ["bank", "Bank wire", " BANK", "BANK ", "PROV_D", ""])
+    def test_lookup_is_exact_never_normalised(self, unknown: str) -> None:
+        with pytest.raises(ValueError, match="Unknown provider_id .*Known provider ids: BANK, PROV_A, PROV_B, PROV_C"):
+            get_canonical_provider(unknown)
+
+    def test_lookup_bad_arguments(self) -> None:
+        with pytest.raises(ValueError, match="provider_id must be text"):
+            get_canonical_provider(None)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="CanonicalPricing"):
+            get_canonical_provider("BANK", pricing={"providers": []})  # type: ignore[arg-type]
+
+    def test_lookup_uses_given_pricing(self, tmp_path: Path) -> None:
+        data = canonical_json()
+        data["providers"] = data["providers"][:1]
+        pricing = load_canonical_pricing(write_json(tmp_path, data))
+        assert get_canonical_provider("BANK", pricing).provider_name == "Bank wire"
+        with pytest.raises(ValueError, match="Unknown provider_id 'PROV_A'"):
+            get_canonical_provider("PROV_A", pricing)
+
+
+# ---------------------------------------------------------------------------
+# E3. Pricing approval: supported is not the same as priced
+# ---------------------------------------------------------------------------
+
+
+class TestPricingApproval:
+    def test_approved_set(self) -> None:
+        assert PRICING_APPROVED_CURRENCIES == PRICED
+        assert set(SUPPORTED_CURRENCIES) - set(PRICING_APPROVED_CURRENCIES) == set(PENDING)
+
+    @pytest.mark.parametrize("currency", PENDING)
+    def test_pending_currency_refused_with_explicit_error(self, currency: str) -> None:
+        message = (
+            f"{currency} provider pricing is not approved: converting the USD fixed and "
+            f"intermediary fees into {currency} awaits written Data-team approval. "
+            "No fees or quotes are produced."
+        )
+        with pytest.raises(ValueError) as error:
+            get_provider_configs(currency, usd_inr_rate=USD_INR, invoice_inr_rate=RATES[currency])
+        assert str(error.value) == message
+
+    @pytest.mark.parametrize("currency", PENDING)
+    def test_refused_before_any_rate_check(self, currency: str) -> None:
+        """No rate, a bad rate or a good rate: the answer is the same."""
+        for kwargs in ({}, {"invoice_inr_rate": Decimal("0")}, {"invoice_inr_rate": RATES[currency]}):
+            with pytest.raises(ValueError, match="pricing is not approved"):
+                get_provider_configs(currency, usd_inr_rate=USD_INR, **kwargs)
+        with pytest.raises(ValueError, match="pricing is not approved"):
+            get_provider_configs(currency, usd_inr_rate=None, invoice_inr_rate=RATES[currency])  # type: ignore[arg-type]
+
+    @pytest.mark.parametrize("currency", PENDING)
+    def test_formula_itself_still_supported(self, currency: str) -> None:
+        """Only the approval is missing: the conversion is exact for these currencies too."""
+        rate = RATES[currency]
+        assert close_to(convert_usd_fee(Decimal("15"), USD_INR, rate), Fraction(15) * Fraction(USD_INR) / Fraction(rate))
+        assert close_to(convert_usd_fee(Decimal("20"), USD_INR, rate), Fraction(20) * Fraction(USD_INR) / Fraction(rate))
+
+    def test_unsupported_still_reported_as_unsupported(self) -> None:
+        with pytest.raises(ValueError, match="Unsupported currency 'CNY'"):
+            get_provider_configs("CNY", usd_inr_rate=USD_INR, invoice_inr_rate=Decimal("11.5"))
 
 
 # ---------------------------------------------------------------------------

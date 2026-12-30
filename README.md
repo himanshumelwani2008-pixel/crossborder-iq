@@ -43,7 +43,7 @@ Two Backend A modules are implemented:
 |---|---|---|---|
 | Cost Engine (`backend/cost_engine.py`) | Backend A | Module 1 ready for integration | [docs/cost_engine.md](docs/cost_engine.md) |
 | Arrival Estimator (`backend/arrival_estimator.py`) | Backend A | Module 2 implemented; awaiting synthetic settlement data | [docs/arrival_estimator.md](docs/arrival_estimator.md) |
-| Provider configuration and quotes (`backend/provider_configs.py`, `backend/route_quotes.py`) | Backend A | Module 3 ready for Backend C integration (PR #3) | [docs/cost_engine.md](docs/cost_engine.md), section 18 |
+| Provider configuration and quotes (`backend/provider_configs.py`, `backend/route_quotes.py`) | Backend A | Module 3 ready for Backend C integration (PR #3); AED/AUD/CAD pricing and the official Data package pending | [docs/backend_c_integration.md](docs/backend_c_integration.md); [docs/cost_engine.md](docs/cost_engine.md), section 18 |
 
 ### Backend A – Cost Engine (Module 1)
 
@@ -67,33 +67,34 @@ Main features:
   configurations raise `ValueError` with a plain message.
 - **Ready for integration**: plain Python with no web framework, database or
   network calls. Provider configurations and the mid-market rate are inputs.
-- **One pricing source, eight currencies**: provider prices live only in
-  `crossborder-iq-data/07_synthetic_demo_data/providers.json` (synthetic,
-  fixed and intermediary fees in USD). `get_provider_configs` loads it and
-  converts those fees into the invoice currency: USD, EUR, GBP, SGD, JPY,
-  AED, AUD or CAD. Exchange rates are inputs (INR per 1 unit, so per 1 yen
-  for JPY); nothing is fetched. With the current integration snapshot
-  (`12_live_data/fx_latest.json`), six currencies can be quoted: USD, GBP,
-  SGD, JPY, AUD and CAD. **EUR and AED come back `unavailable`**: the
-  snapshot has neither, and no authoritative EUR or AED source is confirmed
-  yet. `available_currencies(inr_rates)` lists what can be quoted with the
-  rates supplied. Converting the USD fees for AED, AUD and CAD is approved by
-  the Data team as synthetic demonstration pricing; these are not
-  real-world provider prices.
+- **One pricing source**: provider prices live only in
+  `crossborder-iq-data/07_synthetic_demo_data/providers.json` (synthetic
+  demonstration values, fixed and intermediary fees in USD).
+  `get_provider_configs` loads it and converts those fees into the invoice
+  currency. Exchange rates are inputs (INR per 1 unit, so per 1 yen for
+  JPY); nothing is fetched or filled in.
+- **Currencies**: eight are supported by the conversion (USD, EUR, GBP,
+  SGD, JPY, AED, AUD, CAD), and pricing is approved for five (USD, EUR,
+  GBP, SGD, JPY). **AED, AUD and CAD always come back `unavailable` /
+  `pricing_not_approved`** until the Data team approves converting their
+  fees in writing. With the shared snapshot `12_live_data/fx_latest.json`,
+  USD, GBP, SGD and JPY can be quoted; EUR comes back `missing_rate`.
 - **Quotes for Backend C**: `quote_invoice_routes(invoice, inr_rates)`
-  returns every provider's quote, ranked, with `provider_id` and
-  `provider_name` (`Bank wire`, `Provider A`, `Provider B`, `Provider C`), or
-  an explicit `unavailable` result for an unsupported currency or a missing
-  or invalid rate. `.to_dict()` gives a JSON-safe response.
+  returns every provider's quote, ranked, or an explicit `unavailable`
+  result. Every `CostQuote` carries `provider_id` and `provider_name`
+  (`BANK` / `Bank wire`, `PROV_A` / `Provider A`, `PROV_B` / `Provider B`,
+  `PROV_C` / `Provider C`). The full contract, including signatures,
+  schema, errors, the Data package pin and the handoff rules, is in
+  [docs/backend_c_integration.md](docs/backend_c_integration.md).
 - **Ownership**: the Data team owns provider ids, names and seed records;
   Backend A owns pricing logic and values; Backend C exposes the API.
 - **Official Data package**: Backend A and Backend C must both use
   `CrossBorderIQ_Updated_2026-12-29_Updated.zip`, with SHA-256
   `ea3452d573e826e4c0fc4fb4793627ddf0de3355b6a6e7e0d90482067cb98922`
-  (revision 2026-12-29). Backend A has not verified it yet: the archive is
-  not in this repository. See `docs/cost_engine.md`, section 18, "Official
-  Data package pin" and "Backend C handoff", for the verification,
-  extraction and dataset-test steps.
+  (revision 2026-12-29). **Backend A has not verified it**: the archive has
+  not been available to Backend A. An unverified reference archive built
+  from the upload branch is used only for exploratory tests (see the
+  contract, section 2).
 
 ```python
 from backend.cost_engine import compare_routes
@@ -109,8 +110,9 @@ python -m pytest tests/test_cost_engine.py tests/test_provider_configs.py tests/
 ```
 
 See [docs/cost_engine.md](docs/cost_engine.md) for formulas, worked examples,
-the canonical pricing and currency conversion, and the Backend C
-integration guide.
+the canonical pricing and currency conversion, and
+[docs/backend_c_integration.md](docs/backend_c_integration.md) for the
+Backend C integration contract.
 
 ### Backend A – Arrival Estimator (Module 2)
 

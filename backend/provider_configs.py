@@ -24,6 +24,15 @@ amounts, and are passed through unchanged. USD invoices need no conversion.
 Converted fees are not rounded (50 significant digits); the cost engine
 rounds each INR result once, as usual.
 
+**Supported is not the same as priced.** ``SUPPORTED_CURRENCIES`` lists
+the currencies the conversion handles (eight). Provider pricing is produced
+only for ``PRICING_APPROVED_CURRENCIES``: USD, EUR, GBP, SGD and JPY, the
+currencies the Data team's own synthetic payments price with this exact
+conversion. For AED, AUD and CAD, converting the USD fees is awaiting
+written Data-team approval, so ``get_provider_configs`` refuses them with a
+``ValueError`` instead of returning unapproved prices. Approval is recorded
+by changing that constant in code, nowhere else.
+
 **Ownership.** The Data team owns provider identity (``provider_id``,
 ``name``) and the seed records; Backend A owns the pricing logic and the
 pricing values. This module never renames, re-ids or adds providers.
@@ -56,10 +65,14 @@ from backend.cost_models import ProviderConfig
 __all__ = [
     "DEFAULT_PROVIDERS_PATH",
     "SUPPORTED_CURRENCIES",
+    "PRICING_APPROVED_CURRENCIES",
+    "CANONICAL_FEE_CURRENCY",
     "CanonicalProvider",
     "CanonicalPricing",
     "load_canonical_pricing",
+    "get_canonical_provider",
     "convert_usd_fee",
+    "pricing_not_approved_message",
     "get_provider_configs",
 ]
 
@@ -75,6 +88,13 @@ DEFAULT_PROVIDERS_PATH = (
 SUPPORTED_CURRENCIES: tuple[str, ...] = (
     "USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD",
 )
+
+#: Invoice currencies whose provider pricing may be produced. The Data
+#: team's own synthetic payments (07_synthetic_demo_data/payments.csv) price
+#: USD, EUR, GBP, SGD and JPY with exactly this USD fee conversion. AED, AUD
+#: and CAD are supported by the conversion but await written Data-team
+#: approval of the converted fees; add a code here only after that approval.
+PRICING_APPROVED_CURRENCIES: tuple[str, ...] = ("USD", "EUR", "GBP", "SGD", "JPY")
 
 #: The currency of the canonical fixed and intermediary fees.
 CANONICAL_FEE_CURRENCY = "USD"
@@ -283,6 +303,46 @@ def load_canonical_pricing(
 # ---------------------------------------------------------------------------
 
 
+def get_canonical_provider(
+    provider_id: str, pricing: Optional[CanonicalPricing] = None
+) -> CanonicalProvider:
+    """Return the canonical provider whose ``provider_id`` is exactly ``provider_id``.
+
+    The match is exact and case-sensitive (``"BANK"``, not ``"bank"``);
+    nothing is trimmed or normalised.
+
+    Args:
+        provider_id: For example ``"PROV_A"``.
+        pricing: Canonical pricing to search. Defaults to
+            ``load_canonical_pricing()``.
+
+    Raises:
+        ValueError: If no provider has that id, ``provider_id`` is not
+            text, ``pricing`` is not a ``CanonicalPricing``, or the pricing
+            file is invalid.
+    """
+    if not isinstance(provider_id, str):
+        raise ValueError(f"provider_id must be text (str), got {type(provider_id).__name__}.")
+    if pricing is None:
+        pricing = load_canonical_pricing()
+    elif not isinstance(pricing, CanonicalPricing):
+        raise ValueError("pricing must be a CanonicalPricing from load_canonical_pricing().")
+    for provider in pricing.providers:
+        if provider.provider_id == provider_id:
+            return provider
+    known = ", ".join(provider.provider_id for provider in pricing.providers)
+    raise ValueError(f"Unknown provider_id {provider_id!r}. Known provider ids: {known}.")
+
+
+def pricing_not_approved_message(currency: str) -> str:
+    """The explanation given when ``currency`` has no approved provider pricing."""
+    return (
+        f"{currency} provider pricing is not approved: converting the USD fixed and "
+        f"intermediary fees into {currency} awaits written Data-team approval. "
+        "No fees or quotes are produced."
+    )
+
+
 def _check_rate(value: object, name: str) -> Decimal:
     """Return a finite Decimal rate above zero, or raise a clear ValueError."""
     if value is None:
@@ -336,11 +396,13 @@ def get_provider_configs(
     Fixed and intermediary fees are converted from USD into ``currency``;
     ``fx_markup`` and ``percentage_fee`` are copied unchanged. Every result
     has ``fee_currency == currency``, so it is accepted by ``compare_routes``
-    for an invoice in that currency.
+    for an invoice in that currency, and carries the canonical
+    ``provider_id``, which ``compare_routes`` copies into each ``CostQuote``.
 
     Args:
-        currency: one of ``SUPPORTED_CURRENCIES``: USD, EUR, GBP, SGD, JPY,
-            AED, AUD or CAD.
+        currency: one of ``PRICING_APPROVED_CURRENCIES``: USD, EUR, GBP,
+            SGD or JPY. AED, AUD and CAD are supported by the conversion but
+            their pricing awaits Data-team approval, so they are refused.
         usd_inr_rate: INR per 1 USD. Always required.
         invoice_inr_rate: INR per 1 unit of ``currency``. Required for
             every currency except USD (for JPY: INR per 1 yen, such as
@@ -354,9 +416,10 @@ def get_provider_configs(
         One ProviderConfig per canonical provider, in file order.
 
     Raises:
-        ValueError: For a malformed or unsupported currency code, a missing,
-            zero, negative, non-finite or non-Decimal rate, or an invalid
-            pricing file.
+        ValueError: For a malformed or unsupported currency code, a currency
+            whose pricing is not approved (checked before any rate), a
+            missing, zero, negative, non-finite or non-Decimal rate, or an
+            invalid pricing file.
     """
     if not isinstance(currency, str) or not _CURRENCY_CODE.fullmatch(currency):
         raise ValueError(
@@ -368,6 +431,8 @@ def get_provider_configs(
             f"Unsupported currency {currency!r}. Supported currencies: "
             f"{', '.join(SUPPORTED_CURRENCIES)}."
         )
+    if currency not in PRICING_APPROVED_CURRENCIES:
+        raise ValueError(pricing_not_approved_message(currency))
     usd_rate = _check_rate(usd_inr_rate, "USD/INR rate")
     # The rate to convert into, or None for USD invoices (no conversion).
     convert_to_rate: Optional[Decimal] = None
@@ -399,6 +464,7 @@ def get_provider_configs(
             percentage_fee=provider.percentage_fee,
             intermediary_fee=in_invoice_currency(provider.intermediary_fee_usd),
             fee_currency=currency,
+            provider_id=provider.provider_id,
         )
         for provider in pricing.providers
     ]

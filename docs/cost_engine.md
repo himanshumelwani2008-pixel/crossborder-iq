@@ -163,8 +163,9 @@ tax_rate = Decimal("0.18")        # 18%
 
 The provider list and the rate are **inputs**: the engine contains no
 provider prices and fetches no exchange rates. Provider configurations for
-USD, EUR, GBP, SGD, JPY, AED, AUD and CAD invoices come from the canonical pricing file through
-`backend/provider_configs.py` (section 18).
+USD, EUR, GBP, SGD and JPY invoices come from the canonical pricing file through
+`backend/provider_configs.py` (section 18); AED, AUD and CAD are supported
+by the conversion but their pricing awaits Data-team approval.
 
 ## 10. Output format
 
@@ -180,8 +181,14 @@ USD, EUR, GBP, SGD, JPY, AED, AUD and CAD invoices come from the canonical prici
 | `most_expensive_provider` | `str` | Name of `quotes[-1]` |
 
 Each `CostQuote` has: `provider_name`, `invoice_amount`, `invoice_currency`,
-`mid_market_rate`, and the nine calculated fields in the table in section 8.
-All numbers are `Decimal`. All model objects are frozen (read-only).
+`mid_market_rate`, the nine calculated fields in the table in section 8, and
+finally `provider_id`: the provider's canonical id copied unchanged from
+`ProviderConfig.provider_id`. Both `provider_id` fields are optional and
+default to `None`, so configurations built by hand, as in the examples
+here, work as before; configurations from `get_provider_configs`
+(section 18) always carry the id. It is never used in any calculation or in
+ranking. All numbers are `Decimal`. All model objects are frozen
+(read-only).
 
 ## 11. Public functions (`backend/cost_engine.py`)
 
@@ -348,9 +355,9 @@ calculates rather than assuming.
 - **Same-currency fees.** `F` and `I` must be in the invoice currency.
   Fees in another currency (for example a USD fee on a EUR invoice) are
   rejected rather than converted.
-- **Canonical fees are in USD.** For EUR, GBP, SGD, JPY, AED, AUD and CAD invoices the fixed
+- **Canonical fees are in USD.** For EUR, GBP, SGD and JPY invoices the fixed
   and intermediary fees are converted from USD with the supplied rates
-  (section 18). Providers that really charge in the local currency would need
+  (section 18); AED, AUD and CAD await Data approval of that conversion. Providers that really charge in the local currency would need
   currency-specific prices in the canonical file.
 - **One flat tax rate** on all service fees, supplied by the caller. Real
   Indian GST and TCS rules on foreign remittances are more complex and are
@@ -380,41 +387,47 @@ providers.json → load_canonical_pricing() → get_provider_configs() → compa
  USD fees)                                    currency)               unchanged)          available/unavailable)
 ```
 
-Currencies the conversion logic supports: **USD, EUR, GBP, SGD, JPY, AED,
-AUD, CAD** (`SUPPORTED_CURRENCIES`). Whether a currency can actually be
-quoted depends on an approved, valid rate being supplied for it.
+**The Backend C integration contract** (exact signatures, `CostQuote`
+schema, example responses, errors, Data package pin, handoff rules, FX
+freshness and open dependencies) is in
+[backend_c_integration.md](backend_c_integration.md). This section explains
+the pricing and conversion behind it.
 
-- **Supported** means the conversion logic exists (all eight).
-- **Available** means an approved valid rate is supplied. With the current
-  integration snapshot, `12_live_data/fx_latest.json` (as of 2026-12-28,
-  status `live`), **six are available: USD, GBP, SGD, JPY, AUD, CAD. EUR
-  and AED are unavailable** pending the Data team's source decisions.
+A currency can be quoted only if all three hold:
 
-`available_currencies(inr_rates)` reports availability for whatever rates
-the integration layer supplies.
+- **Supported:** the conversion logic handles it (`SUPPORTED_CURRENCIES`:
+  USD, EUR, GBP, SGD, JPY, AED, AUD, CAD).
+- **Pricing approved** (`PRICING_APPROVED_CURRENCIES`: USD, EUR, GBP, SGD,
+  JPY). **AED, AUD and CAD await written Data-team approval** of the
+  converted USD fees, so `get_provider_configs` refuses them and
+  `quote_invoice_routes` returns `pricing_not_approved`.
+- **Rate available:** an approved, valid rate is supplied. With the shared
+  snapshot `12_live_data/fx_latest.json` (2026-12-28) EUR has none.
 
-| Currency | Supported | Rate in current snapshot (`fx_latest.json`) | Fee basis | Available now |
+| Currency | Supported | Pricing | Rate in `fx_latest.json` | Quotable now |
 |---|---|---|---|---|
-| USD | Yes (no conversion) | Yes, 93.4958321626 | Canonical USD fees | **Yes** |
-| GBP, SGD, JPY | Yes | Yes | USD fees converted (Data team's documented formula) | **Yes** |
-| AUD, CAD | Yes | Yes | USD fees converted (**Data-approved synthetic demonstration pricing**) | **Yes** |
-| EUR | Yes | **No** (cached older rates exist, see below; authoritative source not confirmed) | USD fees converted (Data team's documented formula) | **No**: `missing_rate` unless an approved EUR rate is supplied |
-| AED | Yes | **No** (no AED rate in any Data FX file) | USD fees converted (**Data-approved synthetic demonstration pricing**) | **No**: `missing_rate` unless an approved AED rate is supplied |
+| USD | Yes (no conversion) | Approved | Yes | **Yes** |
+| GBP, SGD, JPY | Yes | Approved | Yes | **Yes** |
+| EUR | Yes | Approved | **No** | **No**: `missing_rate` |
+| AUD, CAD | Yes | **Awaiting Data approval** | Yes | **No**: `pricing_not_approved` |
+| AED | Yes | **Awaiting Data approval** | **No** | **No**: `pricing_not_approved` |
 
 ### Canonical pricing: one source of truth
 
 - **Location:** `crossborder-iq-data/07_synthetic_demo_data/providers.json`.
 - **Official source:** the Data package `CrossBorderIQ_Updated_2026-12-29_Updated.zip`
-  (see "Official Data package pin" below). The Data team confirms that
+  (pin and verification: [backend_c_integration.md](backend_c_integration.md),
+  section 2). The Data team confirms that
   there is no separate Data branch or commit.
 - **Copy in this repository (not yet verified against the official ZIP):**
   taken byte for byte from `crossborder-iq-data/07_synthetic_demo_data/providers.json`
   on branch `upload/crossborder-iq-2026-12-29` (commit `8e11df9`, whose
   message says it was uploaded from a ZIP of that name). SHA-256
   `d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74`. A
-  test fails if this copy ever changes. Whether it equals the file in the
-  official package is checked by the package test below, once the ZIP is
-  available.
+  test fails if this copy ever changes. It is byte-identical to the file in
+  the unverified reference archive (a reference-package test). Whether it
+  equals the file in the official package is checked by the same test once
+  the official ZIP is available.
 - **No other copies.** `backend/provider_configs.py` contains no fee
   values. Other backend components must use `get_provider_configs` (or
   `load_canonical_pricing`) instead of keeping their own fee tables. The
@@ -428,9 +441,10 @@ the integration layer supplies.
   `ProviderConfig.provider_name`, `CostQuote.provider_name` and
   `cheapest_provider` / `most_expensive_provider`, so API responses show
   the same text. `provider_id` (`BANK`, `PROV_A`, `PROV_B`, `PROV_C`) is
-  the stable key; `quote_invoice_routes` returns it beside every quote.
-  Ids and names are read exactly as written: never trimmed, renamed or
-  invented.
+  the key: `get_provider_configs` puts it on every `ProviderConfig`, and
+  the engine copies it into every `CostQuote`. Ids and names are read
+  exactly as written: never trimmed, renamed or invented. The Data team owns
+  them and has not formally confirmed that they are permanently stable.
 
 Schema (fields read by `load_canonical_pricing`):
 
@@ -489,9 +503,10 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
 - **Rates required:**
   - USD invoice: `usd_inr_rate` only. `invoice_inr_rate` may be left out;
     if given it must equal `usd_inr_rate`.
-  - Any other supported invoice: `usd_inr_rate` and `invoice_inr_rate`
-    (INR per 1 EUR, GBP, SGD, yen, dirham, Australian dollar or Canadian
-    dollar).
+  - EUR, GBP, SGD or JPY: `usd_inr_rate` and `invoice_inr_rate` (INR per
+    1 EUR, GBP, SGD or yen).
+  - AED, AUD, CAD: refused before any rate is checked (pricing not
+    approved).
 - **JPY:** the rate is INR per **1 yen** (about 0.57), not per 100 yen. A
   per-100-yen figure (about 57) would be accepted as a valid number and give
   fees 100 times too small, so the integration layer must pass per-unit
@@ -505,14 +520,17 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
   own per-row rates: every one matches their FX cost, fees with GST, total
   cost and total debit to the paisa. Eight rows are kept as fixed tests, and
   the full 500-row check runs whenever the Data team's folder is present.
-- **AED, AUD and CAD: approved by the Data team as synthetic demonstration
-  pricing.** In their written response they approved converting the
-  existing USD fixed fees and USD intermediary fees for AED, AUD and CAD
-  with `fee_invoice = fee_usd × usd_inr_rate / invoice_inr_rate`, strictly
-  as synthetic demonstration pricing. These are **not real-world provider
-  prices** (the file itself says *"Made-up providers. Not real companies
-  or real prices."*). No ids, names or fee values change, and no other
-  currency's prices are reused.
+- **AED, AUD and CAD: pricing awaits written Data-team approval.** The
+  Data team's priced records cover only USD, EUR, GBP, SGD and JPY, and the
+  latest Data status does not confirm approval of converting the USD fixed
+  and intermediary fees into AED, AUD or CAD. So no AED, AUD or CAD pricing
+  is produced, even where an FX rate exists (AUD and CAD are in
+  `fx_latest.json`): an available rate does not establish approved
+  pricing. The conversion itself is supported and tested, and enabling a
+  currency after approval is a change to `PRICING_APPROVED_CURRENCIES`
+  only. Even then the prices would be synthetic demonstration values, not
+  real-world provider prices (the file itself says *"Made-up providers. Not
+  real companies or real prices."*).
 - **EUR: no rate for the shared snapshot's observation date.** The shared
   snapshot `12_live_data/fx_latest.json` is observed on **2026-12-28**
   (every rate in it has `as_of` 2026-12-28), and it contains no `EUR_INR`;
@@ -539,109 +557,22 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
   synthetic per-row rates in `10_priority3_synthetic_data/` (generated from
   a hard-coded base of 25.0 with noise), and as quarterly interbank rates in
   the World Bank remittance survey (`03_payment_costs/`, latest 2025 Q3).
-  Neither is an FX rate source, so neither is used. AED quotes are
-  **unavailable** until the integration layer supplies an approved AED/INR
-  rate. No rate is derived (for example from the USD peg).
+  Neither is an FX rate source, so neither is used, and no rate is derived
+  (for example from the USD peg). AED needs both an approved rate source
+  and pricing approval.
 - **Rates come from the Data/integration layer** (for example the Data
   team's `USD_INR` and `EUR_INR` values, which use the same "INR per 1 unit"
   convention). Nothing here, and nothing in the cost engine, fetches rates or
   calls an external service. A missing rate is an error; no rate is ever
   substituted.
 
-### Official Data package pin
+### Data package and Backend C handoff
 
-Backend A and Backend C must use **one identical Data package**:
-
-| | |
-|---|---|
-| Archive | `CrossBorderIQ_Updated_2026-12-29_Updated.zip` |
-| Revision | 2026-12-29 |
-| SHA-256 | `ea3452d573e826e4c0fc4fb4793627ddf0de3355b6a6e7e0d90482067cb98922` |
-
-**Verification status:** **not yet verified by Backend A.** The ZIP was not
-present in Backend A's workspace (not in the repository, its branches or
-its releases). Its checksum has not been calculated here, and nothing in
-this document has been checked against it. The facts about Data files in
-this section come from the upload branch copy and must be re-confirmed
-against the verified package.
-
-1. **Verify before extracting.** Use only the archive with exactly this
-   name, and stop if the hash differs. Never substitute another archive.
-
-   ```bash
-   sha256sum CrossBorderIQ_Updated_2026-12-29_Updated.zip
-   ```
-
-   ```powershell
-   Get-FileHash .\CrossBorderIQ_Updated_2026-12-29_Updated.zip -Algorithm SHA256
-   ```
-
-   The output must be `ea3452d573e826e4c0fc4fb4793627ddf0de3355b6a6e7e0d90482067cb98922`
-   (PowerShell prints it in upper case; compare ignoring case).
-2. **Extract outside the repository**, so the package is never committed:
-
-   ```bash
-   mkdir -p ~/crossborder-data && unzip -q CrossBorderIQ_Updated_2026-12-29_Updated.zip -d ~/crossborder-data
-   ```
-
-   ```powershell
-   Expand-Archive .\CrossBorderIQ_Updated_2026-12-29_Updated.zip -DestinationPath $HOME\crossborder-data
-   ```
-
-   Do not edit the extracted files.
-3. **Run the dataset tests against it**, from the repository root.
-   `CROSSBORDER_DATA_DIR` is the extracted folder that directly contains
-   `07_synthetic_demo_data/`; if the archive has one top-level folder, use
-   that folder. `CROSSBORDER_DATA_ZIP` is the archive itself.
-
-   ```bash
-   CROSSBORDER_DATA_ZIP=/path/to/CrossBorderIQ_Updated_2026-12-29_Updated.zip \
-   CROSSBORDER_DATA_DIR=~/crossborder-data/<folder containing 07_synthetic_demo_data> \
-   python -m pytest tests/ -v
-   ```
-
-   ```powershell
-   $env:CROSSBORDER_DATA_ZIP = "C:\path\to\CrossBorderIQ_Updated_2026-12-29_Updated.zip"
-   $env:CROSSBORDER_DATA_DIR = "$HOME\crossborder-data\<folder containing 07_synthetic_demo_data>"
-   python -m pytest tests/ -v
-   ```
-
-   These variables enable the tests in `tests/test_route_quotes.py` that
-   need Data files:
-   - the archive's SHA-256 equals the pin
-   - the package's `providers.json` is byte-identical to the copy in this
-     repository
-   - the current FX snapshot rates and the coverage of all 5,500 invoices
-   - the historical 500-payment check
-
-   Without the variables, each of these tests is reported as **skipped**,
-   with the reason. A skipped run is not a verification.
-4. **Both teams use the same revision.** Backend A and Backend C each
-   verify the same checksum and run the same tests on the same extracted
-   revision. A new package revision needs a new pin here, agreed with the
-   Data team.
-
-### Backend C handoff
-
-1. Use only `CrossBorderIQ_Updated_2026-12-29_Updated.zip`, and verify its
-   SHA-256 against the pin above **before** extracting it.
-2. Use the same extracted revision as Backend A, and run the dataset tests
-   above against it.
-3. Do not copy provider prices or fee logic. Call
-   `quote_invoice_routes(invoice, inr_rates)` (and `available_currencies`)
-   from `backend/route_quotes.py`. The only pricing source is
-   `providers.json`, read by `backend/provider_configs.py`.
-4. Keep provider identities exactly as returned: `BANK` / `Bank wire`,
-   `PROV_A` / `Provider A`, `PROV_B` / `Provider B`, `PROV_C` / `Provider C`.
-5. Pass rates as INR per 1 unit, all from one approved snapshot with one
-   observation date (today `12_live_data/fx_latest.json`, 2026-12-28).
-   Leave out a currency that has no approved rate on that date.
-6. Return `"status": "unavailable"` results as they are (today EUR and AED,
-   `missing_rate`). Never fill in a rate.
-7. Map `ValueError` to HTTP 422 (see the integration example below).
-
-Backend C's own integration and tests are Backend C's to report. Nothing
-here says they have been done.
+The official Data package pin (filename, revision, SHA-256), its
+verification and extraction steps, the shared dataset-test procedure and the
+Backend C handoff rules are in [backend_c_integration.md](backend_c_integration.md),
+sections 2 and 10. The official package has not yet been verified by
+Backend A.
 
 ### Data team FX sources (as seen on branch `upload/crossborder-iq-2026-12-29`; re-confirm against the verified package)
 
@@ -660,231 +591,18 @@ All are **INR per 1 unit** of the foreign currency (stated in each file's
 
 Per the Data team's notes these are reference rates, not rates a provider
 guarantees. **The current integration snapshot is `12_live_data/fx_latest.json`.**
-Choosing and approving the rate source is the integration layer's job, with
-the Data team. Backend A only requires valid INR-per-unit Decimals and never
-fills a gap from another file.
+Choosing and approving the rate source, and its freshness, is the
+integration layer's job, with the Data team (no freshness policy exists yet;
+see [backend_c_integration.md](backend_c_integration.md), section 11).
+Backend A only requires valid INR-per-unit Decimals and never fills a gap
+from another file.
 
-### Function signatures
+### Interfaces, errors and API contract
 
-```python
-load_canonical_pricing(path: str | Path | None = None) -> CanonicalPricing
-# CanonicalPricing(providers: tuple[CanonicalProvider, ...], tax_rate: Decimal, source: Path)
-
-convert_usd_fee(fee_usd: Decimal, usd_inr_rate: Decimal, invoice_inr_rate: Decimal) -> Decimal
-
-get_provider_configs(
-    currency: str,                           # one of the eight supported codes
-    *,
-    usd_inr_rate: Decimal,                   # INR per 1 USD
-    invoice_inr_rate: Decimal | None = None, # INR per 1 unit of currency
-    pricing: CanonicalPricing | None = None, # default: the canonical file
-) -> list[ProviderConfig]
-
-# backend/route_quotes.py — the Backend C entry point
-quote_invoice_routes(
-    invoice: Invoice,
-    inr_rates: Mapping[str, Decimal],        # INR per 1 unit, e.g. {"USD": Decimal("83"), "AUD": Decimal("54")}
-    *,
-    pricing: CanonicalPricing | None = None,
-) -> RouteQuotes
-# RouteQuotes(invoice_id, invoice_currency, status, quotes: tuple[ProviderQuote, ...],
-#             cheapest_provider_id, most_expensive_provider_id, unavailable_reason, message)
-# ProviderQuote(provider_id, provider_name, quote: CostQuote)
-# RouteQuotes.to_dict() -> JSON-safe dict (Decimals as text)
-
-available_currencies(inr_rates: Mapping[str, Decimal]) -> tuple[str, ...]
-# supported currencies quotable with these rates; with fx_latest.json:
-# ("USD", "GBP", "SGD", "JPY", "AUD", "CAD")
-```
-
-The cost engine's functions, `ProviderConfig`, `CostQuote` and
-`CostComparison` are unchanged: provider ids are added beside the engine's
-quotes, not inside them.
-
-### Errors
-
-`load_canonical_pricing` and `get_provider_configs` raise `ValueError` with
-a plain message. `quote_invoice_routes` raises `ValueError` only for an
-invalid invoice, rate mapping or pricing file; an unsupported currency or a
-missing or invalid rate gives an **unavailable** result instead (table
-below). Messages, for example:
-
-| Problem | Message (start) |
-|---|---|
-| File missing | `Provider pricing file not found: …` |
-| Not valid JSON, or `NaN`/`Infinity` | `Provider pricing file … is not valid JSON: …` |
-| Field missing | `providers.json: provider 'Provider A': missing required field 'fixed_fee_usd'.` |
-| Text, `true` or `null` instead of a number | `… fixed_fee_usd must be a number, got str '15'.` |
-| Negative fee, or a rate of 1 or more | `… cannot be negative …` / `… must be a decimal below 1 …` |
-| Repeated id or name | `providers.json: duplicate provider name 'provider a'.` |
-| `"eur"` or `"EURO"` | `currency must be a three-letter uppercase currency code …` |
-| `"CNY"`, `"CHF"`, ... | `Unsupported currency 'CNY'. Supported currencies: USD, EUR, GBP, SGD, JPY, AED, AUD, CAD.` |
-| id with spaces, or text with leading/trailing spaces | `… provider_id must use only letters, digits …` / `… has leading or trailing spaces …` |
-| Rate missing | `EUR/INR rate is missing (INR per 1 unit, as a Decimal).` |
-| Rate 0, negative, NaN, Infinity | `USD/INR rate must be greater than zero …` / `… must be a finite number …` |
-| Rate as float, int or text | `USD/INR rate must be a Decimal such as Decimal('83'), got float.` |
-
-### API contract for Backend C
-
-`quote_invoice_routes(invoice, inr_rates)` is the one call Backend C needs.
-`RouteQuotes.to_dict()` gives the response body. Real output for an AUD
-2,500 invoice with the current integration snapshot, `fx_latest.json` of
-28 Dec 2026 (USD 93.4958321626, AUD 60.7802605943 INR per unit):
-
-```json
-{
-  "invoice_id": "INV-2041",
-  "invoice_currency": "AUD",
-  "status": "available",
-  "unavailable_reason": null,
-  "message": null,
-  "cheapest_provider_id": "PROV_B",
-  "most_expensive_provider_id": "BANK",
-  "quotes": [
-    {
-      "provider_id": "PROV_B",
-      "provider_name": "Provider B",
-      "invoice_amount": "2500",
-      "invoice_currency": "AUD",
-      "mid_market_rate": "60.7802605943",
-      "fx_markup_cost_inr": "2127.31",
-      "fixed_fee_inr": "0.00",
-      "percentage_fee_inr": "0.00",
-      "intermediary_fee_inr": "0.00",
-      "tax_amount_inr": "0.00",
-      "total_fee_cost_inr": "0.00",
-      "total_additional_cost_inr": "2127.31",
-      "total_rupee_outlay": "154077.96",
-      "true_cost_percentage": "1.4000"
-    },
-    {
-      "provider_id": "PROV_A",
-      "provider_name": "Provider A",
-      "invoice_amount": "2500",
-      "invoice_currency": "AUD",
-      "mid_market_rate": "60.7802605943",
-      "fx_markup_cost_inr": "911.70",
-      "fixed_fee_inr": "467.48",
-      "percentage_fee_inr": "607.80",
-      "intermediary_fee_inr": "0.00",
-      "tax_amount_inr": "193.55",
-      "total_fee_cost_inr": "1268.83",
-      "total_additional_cost_inr": "2180.54",
-      "total_rupee_outlay": "154131.19",
-      "true_cost_percentage": "1.4350"
-    },
-    {
-      "provider_id": "PROV_C",
-      "provider_name": "Provider C",
-      "invoice_amount": "2500",
-      "invoice_currency": "AUD",
-      "mid_market_rate": "60.7802605943",
-      "fx_markup_cost_inr": "607.80",
-      "fixed_fee_inr": "2804.87",
-      "percentage_fee_inr": "303.90",
-      "intermediary_fee_inr": "934.96",
-      "tax_amount_inr": "727.87",
-      "total_fee_cost_inr": "4771.61",
-      "total_additional_cost_inr": "5379.41",
-      "total_rupee_outlay": "157330.06",
-      "true_cost_percentage": "3.5402"
-    },
-    {
-      "provider_id": "BANK",
-      "provider_name": "Bank wire",
-      "invoice_amount": "2500",
-      "invoice_currency": "AUD",
-      "mid_market_rate": "60.7802605943",
-      "fx_markup_cost_inr": "2735.11",
-      "fixed_fee_inr": "1402.44",
-      "percentage_fee_inr": "151.95",
-      "intermediary_fee_inr": "1869.92",
-      "tax_amount_inr": "616.37",
-      "total_fee_cost_inr": "4040.68",
-      "total_additional_cost_inr": "6775.79",
-      "total_rupee_outlay": "158726.44",
-      "true_cost_percentage": "4.4592"
-    }
-  ]
-}
-```
-
-And for AED with the same snapshot, which has no AED rate (EUR gives the
-same shape, with `EUR/INR rate is missing`):
-
-```json
-{
-  "invoice_id": "INV-2042",
-  "invoice_currency": "AED",
-  "status": "unavailable",
-  "unavailable_reason": "missing_rate",
-  "message": "AED/INR rate is missing (INR per 1 AED); no rate is assumed.",
-  "cheapest_provider_id": null,
-  "most_expensive_provider_id": null,
-  "quotes": []
-}
-```
-
-Both examples are checked against the code's real output in
-`tests/test_route_quotes.py`.
-
-Fields: `status` is `"available"` or `"unavailable"`. When unavailable,
-`unavailable_reason` is `"unsupported_currency"`, `"missing_rate"` or
-`"invalid_rate"`, `message` explains it, and `quotes` is empty with both
-ranking ids `null`: no provider is ever ranked without a quote. Every
-amount is a decimal string, never a JSON float. Key order is fixed.
-
-| Situation | Result |
-|---|---|
-| USD invoice with a USD rate | `available`, no fee conversion |
-| EUR, GBP, SGD, JPY, AED, AUD or CAD with USD and invoice-currency rates | `available`, fixed and intermediary fees converted |
-| Any other currency (CNY, CHF, ...) | `unavailable`, `unsupported_currency` |
-| USD or invoice-currency rate missing (or `None`) | `unavailable`, `missing_rate` |
-| Rate zero, negative, NaN, Infinity, or not a `Decimal` | `unavailable`, `invalid_rate` |
-| Invoice invalid: empty id, amount ≤ 0, lower-case or INR currency | `ValueError` (bad request) |
-| Pricing file missing or invalid | `ValueError` (server configuration error) |
-
-- Show `provider_name` to users; store and join on `provider_id`.
-- Amounts are strings, so they stay exact in JSON.
-- Quotes are ranked by unrounded cost, cheapest first, exactly as
-  `compare_routes` ranks them. The same input always gives the same output.
-
-Invoice currencies in the Data team's datasets (branch
-`upload/crossborder-iq-2026-12-29`), all upper-case three-letter codes:
-
-| Dataset | Rows | Currencies | All supported? |
-|---|---:|---|---|
-| `07_synthetic_demo_data/invoices.csv` | 500 | USD 144, EUR 108, JPY 88, SGD 81, GBP 79 | **Yes** |
-| `10_priority3_synthetic_data/priority3_invoices.csv` | 5,000 | SGD 675, GBP 672, AED 631, EUR 629, USD 613, AUD 611, CAD 591, JPY 578 | **Yes**, all eight |
-
-**Current availability**: every invoice quoted with the current
-integration snapshot (`fx_latest.json`, which has no EUR or AED rate):
-
-| Dataset | Rows | Quoted (4 providers each) | EUR unavailable | AED unavailable | Skipped |
-|---|---:|---:|---:|---:|---:|
-| `priority3_invoices.csv` | 5,000 | 3,740 | 629 | 631 | 0 |
-| `07_synthetic_demo_data/invoices.csv` | 500 | 392 | 108 | 0 | 0 |
-| **Both** | **5,500** | **4,132** | **737** | **631** | **0** |
-
-So 1,368 invoices (737 EUR + 631 AED) are unavailable, all with
-`missing_rate`.
-
-**Historical calculation check (separate)**: the 500 demo payments in
-`07_synthetic_demo_data/payments.csv` each carry their own historical USD
-and invoice-currency rates (EUR included). Priced with those per-row rates,
-all 500 match the Data team's FX cost, fees with GST, total cost and total
-debit to the paisa. This validates the calculation, not which rates are
-approved for new quotes today.
-
-`tests/test_route_quotes.py` runs both checks against the checksum-verified
-package via `CROSSBORDER_DATA_DIR` (see "Official Data package pin");
-without it they are reported as skipped. The counts above were computed on
-the upload branch copy and still need to be re-run on the verified
-package.
-
-The 5,000-payment set is an anomaly-detection set: its fees are generated
-with planted outliers, not taken from `providers.json`, so it checks
-coverage, not cost values. Costs are checked against the 500 demo payments.
+See [backend_c_integration.md](backend_c_integration.md): exact signatures
+(section 4), `CostQuote` and result schemas (5), example responses checked
+against the code (7), errors (8), dataset coverage and the historical
+500-payment check (13).
 
 ### Ownership
 
@@ -892,7 +610,7 @@ coverage, not cost values. Costs are checked against the 500 demo payments.
 |---|---|
 | Provider identity (`provider_id`, `name`) and seed records (`providers.json` entries) | **Data team** |
 | Pricing logic, currency conversion and pricing values (fees, markups, tax rate) | **Backend A**, coordinating changes with the Data team |
-| API exposing `provider_id` and `provider_name` | **Backend C**, consuming `quote_invoice_routes` |
+| API exposing `provider_id` and `provider_name` | **Backend C**, consuming `quote_invoice_routes` (contract: [backend_c_integration.md](backend_c_integration.md)) |
 | Display of provider information | **Frontend**, from Backend C's API |
 
 Because both identity and pricing values live in one file, a pricing change
@@ -906,12 +624,13 @@ existing readers still work.
 
 Illustrative rates (test fixtures, **not live rates**), INR per 1 unit:
 USD 83, EUR 90, GBP 105, SGD 62, JPY 0.55, AED 22.6, AUD 54, CAD 61. These
-show the arithmetic only. In particular the EUR and AED columns are
-**hypothetical**: no approved EUR or AED rate is available today, so in
-production both are unavailable and 90 and 22.6 are never used.
+show the arithmetic only. The EUR column is **hypothetical** (no approved
+EUR rate today), and the AED, AUD and CAD columns are **hypothetical**
+twice over: their pricing awaits Data approval, so the code refuses to
+produce them; they show what the conversion would give once approved.
 Total additional cost in INR:
 
-| Provider | USD | EUR (hypothetical) | GBP | SGD | JPY (¥150,000) | AED (hypothetical) | AUD | CAD |
+| Provider | USD | EUR (hypothetical) | GBP | SGD | JPY (¥150,000) | AED (hypothetical) | AUD (hypothetical) | CAD (hypothetical) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Provider B (`PROV_B`) | 1,162.00 | 1,260.00 | 1,470.00 | 868.00 | 1,155.00 | 316.40 | 756.00 | 854.00 |
 | Provider A (`PROV_A`) | 1,379.46 | 1,454.50 | 1,615.30 | 1,154.34 | 1,374.10 | 731.97 | 1,068.58 | 1,143.62 |
@@ -955,39 +674,8 @@ intermediary):
 total_additional_cost_inr`, rounded to 2 places with `ROUND_HALF_UP`. All
 32 provider-and-currency results (8 currencies × 4 providers) are checked in
 `tests/test_provider_configs.py` against values worked out separately with
-exact fractions.
+exact fractions (AED, AUD and CAD through `convert_usd_fee` directly, as
+`get_provider_configs` refuses them).
 
-### Backend C integration example
-
-```python
-from decimal import Decimal
-from typing import Any
-
-from backend.cost_models import Invoice
-from backend.route_quotes import quote_invoice_routes
-
-
-def cost_comparison(invoice_data: dict[str, Any], inr_rates: dict[str, str]) -> dict[str, Any]:
-    """Quote every provider for one invoice, as a JSON-safe dict.
-
-    inr_rates: INR per 1 unit of each currency, as text, from the
-    Data/integration layer, e.g. {"USD": "83", "EUR": "90", "JPY": "0.55"}.
-    Raises ValueError for a bad request (invalid invoice or rate text).
-    """
-    try:
-        invoice = Invoice(
-            invoice_id=str(invoice_data["invoice_id"]),
-            amount=Decimal(str(invoice_data["amount"])),
-            currency=str(invoice_data["currency"]),
-        )
-        rates = {code: Decimal(text) for code, text in inr_rates.items()}
-    except ArithmeticError:  # decimal.InvalidOperation for text like "eighty"
-        raise ValueError("amount and rates must be decimal text such as '83'.") from None
-    return quote_invoice_routes(invoice, rates).to_dict()
-```
-
-- Return the dict as the response body. `"status": "unavailable"` is a
-  valid answer (for example no AED rate yet), so it can go back with HTTP
-  200 and the `message`; the choice is Backend C's.
-- Catch `ValueError` and return HTTP 422 with its message, as in section 14.
-- Each quote has `provider_id` for storage and `provider_name` for display.
+The Backend C integration example is in
+[backend_c_integration.md](backend_c_integration.md), section 9.

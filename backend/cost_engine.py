@@ -399,6 +399,7 @@ def _calculate_quote(
         total_additional_cost_inr=_round_money(total_additional_cost),
         total_rupee_outlay=_round_money(total_rupee_outlay),
         true_cost_percentage=true_cost_percentage,
+        provider_id=provider.provider_id,  # identity only: copied unchanged, never used in the cost
     )
     return quote, total_additional_cost
 
