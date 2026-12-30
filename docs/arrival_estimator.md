@@ -1,7 +1,7 @@
 # Arrival Estimator – Backend A, Module 2
 
 > **Prototype notice.** CrossBorder IQ is a hackathon prototype. It does **not**
-> move real money. "Bank Wire", "Provider A", "Provider B" and "Provider C" are
+> move real money. "Bank wire", "Provider A", "Provider B" and "Provider C" are
 > **fictional**. Every calendar, holiday and settlement record in this document
 > is a **synthetic example**, not real provider performance. An arrival estimate
 > is a statistical estimate, **never a guarantee**.

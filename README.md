@@ -47,7 +47,7 @@ Two Backend A modules are implemented:
 ### Backend A – Cost Engine (Module 1)
 
 Calculates the true cost of paying a foreign-currency invoice from INR through
-each payment route (Bank Wire, Provider A, Provider B, Provider C, all
+each payment route (Bank wire, Provider A, Provider B, Provider C, all
 fictional), and ranks the routes from cheapest to most expensive.
 
 Main features:
@@ -70,8 +70,12 @@ Main features:
   `crossborder-iq-data/07_synthetic_demo_data/providers.json` (synthetic,
   fixed and intermediary fees in USD). `get_provider_configs(currency,
   usd_inr_rate=..., invoice_inr_rate=...)` loads it and converts those fees
-  into the invoice currency (USD, EUR, GBP or SGD). Exchange rates are inputs
-  (INR per 1 unit); nothing is fetched.
+  into the invoice currency (USD, EUR, GBP, SGD or JPY; other codes are
+  rejected). Exchange rates are inputs (INR per 1 unit, so per 1 yen for
+  JPY); nothing is fetched. Provider names are used exactly as in the file:
+  `Bank wire`, `Provider A`, `Provider B`, `Provider C`. Ownership of
+  provider identity and of the seed file is still an open team decision
+  (see `docs/cost_engine.md`, section 18).
 
 ```python
 from backend.cost_engine import compare_routes

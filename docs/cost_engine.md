@@ -1,7 +1,7 @@
 # Cost Engine – Backend A, Module 1
 
 > **Prototype notice.** CrossBorder IQ is a hackathon prototype. It does **not**
-> move real money. "Bank Wire", "Provider A", "Provider B" and "Provider C" are
+> move real money. "Bank wire", "Provider A", "Provider B" and "Provider C" are
 > **fictional** routes, and every fee in this document is a made-up example,
 > not real-world pricing.
 
@@ -161,7 +161,7 @@ tax_rate = Decimal("0.18")        # 18%
 
 The provider list and the rate are **inputs**: the engine contains no
 provider prices and fetches no exchange rates. Provider configurations for
-USD, EUR, GBP and SGD invoices come from the canonical pricing file through
+USD, EUR, GBP, SGD and JPY invoices come from the canonical pricing file through
 `backend/provider_configs.py` (section 18).
 
 ## 10. Output format
@@ -223,7 +223,7 @@ Every invalid input raises a `ValueError` with a plain message, for example:
 | Rate 0 or negative | `Mid-market exchange rate must be greater than zero` |
 | Tax `18` instead of `0.18` | `Tax rate must be a decimal from 0 to 1` |
 | `fx_markup = 1` (meant 1%) | `fx_markup must be a decimal below 1` |
-| Negative fee | `Bank Wire: fixed_fee cannot be negative` |
+| Negative fee | `Bank wire: fixed_fee cannot be negative` |
 | Fee currency ≠ invoice currency | `fee_currency 'EUR' must match the invoice currency 'USD'` |
 | Empty provider list | `At least one provider configuration is required.` |
 | Two providers with the same name | `Duplicate provider name: 'Provider A'` |
@@ -297,7 +297,7 @@ Notes for Backend C:
 - The provider list and the mid-market rate come from the data teammate's
   dataset. The tax rate is a project setting.
 - **Provider list**: build it with `get_provider_configs` from the
-  canonical pricing file, which also converts USD fees for EUR, GBP and SGD
+  canonical pricing file, which also converts USD fees for EUR, GBP, SGD and JPY
   invoices. See section 18 for a full example.
 
 ## 15. Worked example: USD 12,000 at ₹83, 18% tax
@@ -306,16 +306,16 @@ Invoice value `A × r = 12,000 × 83 = ₹996,000`.
 
 | Provider | FX markup | Fees before tax | Tax (18%) | **Total cost** | True cost % | Total outlay |
 |---|---:|---:|---:|---:|---:|---:|
-| Bank Wire | 11,952.00 | 4,316.00 | 776.88 | **17,044.88** | 1.7113 | 1,013,044.88 |
+| Bank wire | 11,952.00 | 4,316.00 | 776.88 | **17,044.88** | 1.7113 | 1,013,044.88 |
 | Provider A | 996.00 | 10,126.00 | 1,822.68 | **12,944.68** | 1.2997 | 1,008,944.68 |
 | Provider B | 1,992.00 | 6,308.00 | 1,135.44 | **9,435.44** | 0.9473 | 1,005,435.44 |
 | Provider C | 5,976.00 | 3,818.00 | 687.24 | **10,481.24** | 1.0523 | 1,006,481.24 |
 
-Bank Wire step by step: FX `12,000 × 83 × 0.012 = 11,952`. Fees before tax
+Bank wire step by step: FX `12,000 × 83 × 0.012 = 11,952`. Fees before tax
 `83 × (15 + 25 + 0.001 × 12,000) = 83 × 52 = 4,316`. Tax `0.18 × 4,316 = 776.88`.
 Total `11,952 + 4,316 + 776.88 = 17,044.88`.
 
-**Ranking:** Provider B → Provider C → Provider A → Bank Wire.
+**Ranking:** Provider B → Provider C → Provider A → Bank wire.
 Provider B's large flat fee (USD 70) is small next to a big invoice, and its
 markup and percentage fee are low.
 
@@ -325,7 +325,7 @@ Invoice value `500 × 83 = ₹41,500`.
 
 | Provider | FX markup | Fees before tax | Tax (18%) | **Total cost** | True cost % | Total outlay |
 |---|---:|---:|---:|---:|---:|---:|
-| Bank Wire | 498.00 | 3,361.50 | 605.07 | **4,464.57** | 10.7580 | 45,964.57 |
+| Bank wire | 498.00 | 3,361.50 | 605.07 | **4,464.57** | 10.7580 | 45,964.57 |
 | Provider A | 41.50 | 581.00 | 104.58 | **727.08** | 1.7520 | 42,227.08 |
 | Provider B | 83.00 | 5,830.75 | 1,049.54 | **6,963.29** | 16.7790 | 48,463.29 |
 | Provider C | 249.00 | 954.50 | 171.81 | **1,375.31** | 3.3140 | 42,875.31 |
@@ -333,7 +333,7 @@ Invoice value `500 × 83 = ₹41,500`.
 Provider B's exact total is ₹6,963.285, which `ROUND_HALF_UP` rounds to
 ₹6,963.29. (Python's default "banker's rounding" would give 6,963.28.)
 
-**Ranking:** Provider A → Provider C → Bank Wire → Provider B.
+**Ranking:** Provider A → Provider C → Bank wire → Provider B.
 The order is almost reversed. On a small invoice, Provider B's USD 70 flat
 fee becomes the biggest cost, and Provider A's tiny fixed fee wins. **The
 best route depends on the invoice size**, which is why the engine
@@ -345,7 +345,7 @@ calculates rather than assuming.
 - **Same-currency fees.** `F` and `I` must be in the invoice currency.
   Fees in another currency (for example a USD fee on a EUR invoice) are
   rejected rather than converted.
-- **Canonical fees are in USD.** For EUR, GBP and SGD invoices the fixed
+- **Canonical fees are in USD.** For EUR, GBP, SGD and JPY invoices the fixed
   and intermediary fees are converted from USD with the supplied rates
   (section 18). Providers that really charge in the local currency would need
   currency-specific prices in the canonical file.
@@ -377,11 +377,14 @@ providers.json  →  load_canonical_pricing()  →  get_provider_configs()  → 
 
 ### Canonical pricing: one source of truth
 
-- **Owner:** Backend A owns provider pricing.
-- **Location:** `crossborder-iq-data/07_synthetic_demo_data/providers.json`,
-  the Data team's file, added byte for byte from branch
-  `upload/crossborder-iq-2026-12-29`. When that branch is merged, git sees
-  the same file and there is still exactly one copy.
+- **Location:** `crossborder-iq-data/07_synthetic_demo_data/providers.json`.
+- **Provenance (verified):** the Data team's file, added byte for byte from
+  this repository's branch `upload/crossborder-iq-2026-12-29`, commit
+  `8e11df9eee885174e1a1b923484ed85db920d657`, same path. SHA-256
+  `d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74` (git
+  blob `06e650f8`) for both. A test fails if the copy here ever changes, so
+  any update is re-verified on purpose. When the Data branch is merged, git
+  sees the same file and there is still exactly one copy.
 - **No other copies.** `backend/provider_configs.py` contains no fee
   values. Other backend components must use `get_provider_configs` (or
   `load_canonical_pricing`) instead of keeping their own fee tables. The
@@ -390,6 +393,13 @@ providers.json  →  load_canonical_pricing()  →  get_provider_configs()  → 
 - **Synthetic data.** The file's own note: *"Made-up providers. Not real
   companies or real prices."* Replace it with verified pricing before any
   real use.
+- **Provider names.** Exactly as in the file: `Bank wire` (lower-case
+  "w"), `Provider A`, `Provider B`, `Provider C`. They appear unchanged in
+  `ProviderConfig.provider_name`, `CostQuote.provider_name` and
+  `cheapest_provider` / `most_expensive_provider`, so API responses show
+  the same text. Use `provider_id` (`BANK`, `PROV_A`, ...) as the stable key
+  when joining with the Data team's payments; it is not yet passed through
+  the cost engine (see open decisions below).
 
 Schema (fields read by `load_canonical_pricing`):
 
@@ -448,8 +458,20 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
 - **Rates required:**
   - USD invoice: `usd_inr_rate` only. `invoice_inr_rate` may be left out;
     if given it must equal `usd_inr_rate`.
-  - EUR, GBP or SGD invoice: `usd_inr_rate` and `invoice_inr_rate` (INR per
-    1 EUR, GBP or SGD).
+  - EUR, GBP, SGD or JPY invoice: `usd_inr_rate` and `invoice_inr_rate`
+    (INR per 1 EUR, GBP, SGD or yen).
+- **JPY:** the rate is INR per **1 yen** (about 0.57), not per 100 yen. A
+  per-100-yen figure (about 57) would be accepted as a valid number and give
+  fees 100 times too small, so the integration layer must pass per-unit
+  rates, as the Data team's files do. Example: USD 15 at ₹83/USD and
+  ₹0.55/JPY is `15 × 83 / 0.55 = ¥2,263.6363…`, which costs ₹1,245.00.
+- **Same as the Data team's formula.** Their pack (`crossborder-iq-data/README.md`,
+  "Cost formula") gives `Cost = A·r·m + (1+t)·(r_usd·(F + I) + r·p·A)` for
+  EUR, GBP, SGD and JPY. Converting F and I to `F·r_usd/r` and multiplying
+  by `r` in the engine gives exactly that. Checked on all 500 of their
+  synthetic payments (USD 144, EUR 108, JPY 88, SGD 81, GBP 79) with their
+  own per-row rates: every one matches their FX cost, fees with GST, total
+  cost and total debit to the paisa. Eight of those rows are kept as tests.
 - **Rates come from the Data/integration layer** (for example the Data
   team's `USD_INR` and `EUR_INR` values, which use the same "INR per 1 unit"
   convention). Nothing here, and nothing in the cost engine, fetches rates or
@@ -465,7 +487,7 @@ load_canonical_pricing(path: str | Path | None = None) -> CanonicalPricing
 convert_usd_fee(fee_usd: Decimal, usd_inr_rate: Decimal, invoice_inr_rate: Decimal) -> Decimal
 
 get_provider_configs(
-    currency: str,                           # "USD", "EUR", "GBP" or "SGD"
+    currency: str,                           # "USD", "EUR", "GBP", "SGD" or "JPY"
     *,
     usd_inr_rate: Decimal,                   # INR per 1 USD
     invoice_inr_rate: Decimal | None = None, # INR per 1 unit of currency
@@ -488,22 +510,62 @@ Every problem raises `ValueError` with a plain message, for example:
 | Negative fee, or a rate of 1 or more | `… cannot be negative …` / `… must be a decimal below 1 …` |
 | Repeated id or name | `providers.json: duplicate provider name 'provider a'.` |
 | `"eur"` or `"EURO"` | `currency must be a three-letter uppercase currency code …` |
-| `"JPY"` | `Unsupported currency 'JPY'. Supported currencies: USD, EUR, GBP, SGD.` |
+| `"AED"`, `"AUD"`, `"CAD"`, ... | `Unsupported currency 'AED'. Supported currencies: USD, EUR, GBP, SGD, JPY.` |
 | Rate missing | `EUR/INR rate is missing (INR per 1 unit, as a Decimal).` |
 | Rate 0, negative, NaN, Infinity | `USD/INR rate must be greater than zero …` / `… must be a finite number …` |
 | Rate as float, int or text | `USD/INR rate must be a Decimal such as Decimal('83'), got float.` |
 
-### Worked examples: 1,000 units, 18% tax
+### API currency contract
+
+| Currency | Supported | Rates needed (INR per 1 unit) |
+|---|---|---|
+| USD | Yes, no conversion | USD |
+| EUR, GBP, SGD, JPY | Yes, fees converted from USD | USD and the invoice currency |
+| Anything else (AED, AUD, CAD, CNY, INR, ...) | No: `ValueError` "Unsupported currency" | – |
+| Lower case or malformed (`"jpy"`, `"EURO"`) | No: `ValueError` "three-letter uppercase" | – |
+
+Invoice currencies in the Data team's datasets (branch
+`upload/crossborder-iq-2026-12-29`), all upper-case three-letter codes:
+
+| Dataset | Rows | Currencies | All supported? |
+|---|---:|---|---|
+| `07_synthetic_demo_data/invoices.csv` | 500 | USD 144, EUR 108, JPY 88, SGD 81, GBP 79 | **Yes** |
+| `10_priority3_synthetic_data/priority3_invoices.csv` | 5,000 | GBP 672, SGD 675, AED 631, EUR 629, USD 613, AUD 611, CAD 591, JPY 578 | **No**: 1,833 invoices in AED, AUD or CAD are rejected |
+
+### Ownership and open decisions
+
+| Area | Owner | Basis |
+|---|---|---|
+| Pricing logic and currency conversion | Backend A | Confirmed team decision; README "Team responsibilities": Backend A = payment cost calculation |
+| Pricing values (fees, markups, tax rate) | Backend A, changes coordinated with the Data team | Confirmed team decision |
+| `providers.json` file itself (seed record) | **Open** | Prepared by the Data team in their pack; read by Backend A |
+| Provider identity and naming (`provider_id`, `name`) | **Open** | Spelling `Bank wire` set by team instruction; no written owner |
+| API-facing provider representation | **Open** | Backend C's notes (`docs/backend_c.md` on its unmerged branch) say Backend C owns the FastAPI app; no provider response format is agreed |
+
+Open decisions for the team:
+
+1. Who owns provider identity and the `providers.json` seed record, and who
+   approves changes to it. The file also holds settlement fields
+   (`settle_min_days`, `settle_max_days`, `cutoff_ist`) that nothing in
+   Backend A reads yet.
+2. Whether AED, AUD and CAD (priority3 dataset) need support. Each would
+   only need its INR rate and adding the code to `SUPPORTED_CURRENCIES`.
+3. Whether API responses should carry `provider_id` as well as the name.
+   `CostQuote` has only `provider_name`; adding an id would change Module 1's
+   interface, so it was not done here.
+
+### Worked examples: 1,000 units (¥150,000), 18% tax
 
 Illustrative rates (test fixtures, **not live rates**): ₹83 per USD, ₹90
-per EUR, ₹105 per GBP, ₹62 per SGD. Total additional cost in INR:
+per EUR, ₹105 per GBP, ₹62 per SGD, ₹0.55 per JPY. Total additional cost in
+INR:
 
-| Provider | USD @ 83 | EUR @ 90 | GBP @ 105 | SGD @ 62 |
-|---|---:|---:|---:|---:|
-| Provider B (cheapest) | 1,162.00 | 1,260.00 | 1,470.00 | 868.00 |
-| Provider A | 1,379.46 | 1,454.50 | 1,615.30 | 1,154.34 |
-| Provider C | 4,445.48 | 4,490.00 | 4,585.40 | 4,311.92 |
-| Bank wire (most expensive) | 5,019.84 | 5,154.10 | 5,441.80 | 4,617.06 |
+| Provider | USD 1,000 @ 83 | EUR 1,000 @ 90 | GBP 1,000 @ 105 | SGD 1,000 @ 62 | JPY 150,000 @ 0.55 |
+|---|---:|---:|---:|---:|---:|
+| Provider B (cheapest) | 1,162.00 | 1,260.00 | 1,470.00 | 868.00 | 1,155.00 |
+| Provider A | 1,379.46 | 1,454.50 | 1,615.30 | 1,154.34 | 1,374.10 |
+| Provider C | 4,445.48 | 4,490.00 | 4,585.40 | 4,311.92 | 4,442.30 |
+| Bank wire (most expensive) | 5,019.84 | 5,154.10 | 5,441.80 | 4,617.06 | 5,010.25 |
 
 Bank wire in EUR, in full (fees converted: EUR 13.8333… fixed, EUR
 18.4444… intermediary):
@@ -519,9 +581,23 @@ Bank wire in EUR, in full (fees converted: EUR 13.8333… fixed, EUR
 | **Total additional cost** | 1,620 + 2,995 + 539.10 | **5,154.10** |
 | **Total rupee outlay** | 90,000 + 5,154.10 | **95,154.10** |
 
+Bank wire in JPY (fees converted: ¥2,263.6363… fixed, ¥3,018.1818…
+intermediary):
+
+| Item | Calculation | INR |
+|---|---|---:|
+| Invoice principal | 150,000 × 0.55 | 82,500.00 |
+| FX markup | 150,000 × 0.55 × 0.018 | 1,485.00 |
+| Fixed fee | (15 × 83/0.55) × 0.55 | 1,245.00 |
+| Percentage fee | 0.001 × 150,000 × 0.55 | 82.50 |
+| Intermediary fee | (20 × 83/0.55) × 0.55 | 1,660.00 |
+| Tax | 0.18 × (1,245 + 82.50 + 1,660) | 537.75 |
+| **Total additional cost** | 1,485 + 2,987.50 + 537.75 | **5,010.25** |
+| **Total rupee outlay** | 82,500 + 5,010.25 | **87,510.25** |
+
 `total_rupee_outlay = invoice_amount × mid_market_rate +
 total_additional_cost_inr`, rounded to 2 places with `ROUND_HALF_UP`. All
-16 provider-and-currency results are checked in
+20 provider-and-currency results are checked in
 `tests/test_provider_configs.py` against values worked out separately with
 exact fractions.
 
@@ -541,14 +617,14 @@ def cost_comparison(invoice_data: dict[str, Any], inr_rates: dict[str, str]) -> 
     """Compare routes for one invoice; raises ValueError for bad input.
 
     inr_rates: INR per 1 unit of each currency, as text, from the
-    Data/integration layer, e.g. {"USD": "83", "EUR": "90"}.
+    Data/integration layer, e.g. {"USD": "83", "EUR": "90", "JPY": "0.55"}.
     """
     def rate(code: str) -> Decimal:
         if code not in inr_rates:                       # never guess a rate
             raise ValueError(f"{code}/INR rate is missing (INR per 1 {code}).")
         return Decimal(inr_rates[code])
 
-    currency = invoice_data["currency"]                 # "USD", "EUR", "GBP" or "SGD"
+    currency = invoice_data["currency"]                 # "USD", "EUR", "GBP", "SGD" or "JPY"
     pricing = load_canonical_pricing()                  # the one pricing source
     providers = get_provider_configs(
         currency,

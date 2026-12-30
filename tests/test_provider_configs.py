@@ -17,6 +17,7 @@ fixtures, not live rates.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import re
 from dataclasses import fields, replace
@@ -40,10 +41,17 @@ from backend.provider_configs import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CANONICAL_PATH = REPO_ROOT / "crossborder-iq-data" / "07_synthetic_demo_data" / "providers.json"
-CURRENCIES = ("USD", "EUR", "GBP", "SGD")
-AMOUNT = Decimal("1000")
+#: SHA-256 of providers.json on the Data team's branch
+#: upload/crossborder-iq-2026-12-29 (commit 8e11df9), same path.
+DATA_TEAM_SOURCE_SHA256 = "d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74"
+CURRENCIES = ("USD", "EUR", "GBP", "SGD", "JPY")
+#: Invoice amount per currency: 1,000 units, or ¥150,000 for JPY.
+AMOUNTS = {c: Decimal("1000") for c in CURRENCIES[:4]} | {"JPY": Decimal("150000")}
 #: Illustrative rates, INR per 1 unit of each currency. Test fixtures only.
-RATES = {"USD": Decimal("83"), "EUR": Decimal("90"), "GBP": Decimal("105"), "SGD": Decimal("62")}
+RATES = {
+    "USD": Decimal("83"), "EUR": Decimal("90"), "GBP": Decimal("105"),
+    "SGD": Decimal("62"), "JPY": Decimal("0.55"),
+}
 USD_INR = RATES["USD"]
 
 # The canonical values as written in providers.json, typed in for assertions:
@@ -56,7 +64,7 @@ CANONICAL = {
 }
 NAMES = tuple(v[0] for v in CANONICAL.values())
 
-# Results for a 1,000-unit invoice at the canonical 18% tax, worked out with
+# Results for a 1,000-unit invoice (¥150,000 for JPY) at the canonical 18% tax, worked out with
 # exact fractions from the approved formula and the conversion
 # fee × (USD/INR ÷ invoice/INR). Columns: FX markup, fixed fee, percentage
 # fee, intermediary fee, tax, total additional cost, total rupee outlay
@@ -86,7 +94,29 @@ EXPECTED = {
         "Provider B": ("868.00", "0.00", "0.00", "0.00", "0.00", "868.00", "62868.00", "1.4000"),
         "Provider C": ("248.00", "2490.00", "124.00", "830.00", "619.92", "4311.92", "66311.92", "6.9547"),
     },
+    "JPY": {  # rate 0.55, amount ¥150,000
+        "Bank wire": ("1485.00", "1245.00", "82.50", "1660.00", "537.75", "5010.25", "87510.25", "6.0730"),
+        "Provider A": ("495.00", "415.00", "330.00", "0.00", "134.10", "1374.10", "83874.10", "1.6656"),
+        "Provider B": ("1155.00", "0.00", "0.00", "0.00", "0.00", "1155.00", "83655.00", "1.4000"),
+        "Provider C": ("330.00", "2490.00", "165.00", "830.00", "627.30", "4442.30", "86942.30", "5.3846"),
+    },
 }
+
+# Rows copied from the Data team's synthetic payments
+# (07_synthetic_demo_data/payments.csv on upload/crossborder-iq-2026-12-29),
+# computed by the Data team, not by this code: payment_id, provider_id,
+# amount, currency, mid_market_rate, usd_inr_rate, fx_markup_cost_inr,
+# fees_incl_gst_inr, total_cost_inr, total_debit_inr.
+DATA_TEAM_PAYMENTS = [
+    ("PAY0001", "PROV_A", "3386.7", "USD", "88.72", "88.72", "1802.81", "1941.66", "3744.47", "304212.49"),
+    ("PAY0004", "BANK", "4332.95", "USD", "88.78", "88.78", "6924.23", "4120.54", "11044.76", "395724.06"),
+    ("PAY0002", "BANK", "2214.31", "EUR", "104.015476", "88.72", "4145.81", "3935.92", "8081.72", "238404.23"),
+    ("PAY0007", "PROV_A", "3072.74", "EUR", "103.535972", "88.75", "1908.83", "2025.24", "3934.08", "322073.2"),
+    ("PAY0021", "PROV_B", "1786.8", "EUR", "102.209531", "88.77", "2556.79", "0.0", "2556.79", "185184.78"),
+    ("PAY0008", "BANK", "2680100.0", "JPY", "0.588099", "88.75", "28370.95", "5525.25", "33896.2", "1610060.33"),
+    ("PAY0012", "PROV_C", "2152100.0", "JPY", "0.58119", "88.8", "5003.12", "7143.2", "12146.31", "1262925.31"),
+    ("PAY0018", "PROV_B", "1113200.0", "JPY", "0.574297", "87.81", "8950.3", "0.0", "8950.3", "648257.72"),
+]
 EXPECTED_FIELDS = (
     "fx_markup_cost_inr", "fixed_fee_inr", "percentage_fee_inr", "intermediary_fee_inr",
     "tax_amount_inr", "total_additional_cost_inr", "total_rupee_outlay", "true_cost_percentage",
@@ -102,7 +132,7 @@ def configs(currency: str) -> list[ProviderConfig]:
 
 def compare(currency: str) -> CostComparison:
     return compare_routes(
-        Invoice(f"INV-{currency}", AMOUNT, currency),
+        Invoice(f"INV-{currency}", AMOUNTS[currency], currency),
         configs(currency),
         RATES[currency],
         load_canonical_pricing().tax_rate,
@@ -273,12 +303,14 @@ class TestCurrencyCodes:
     def test_supported(self) -> None:
         assert SUPPORTED_CURRENCIES == CURRENCIES
 
-    @pytest.mark.parametrize("currency", ["JPY", "INR", "AED"])
+    # AED, AUD and CAD appear in the Data team's priority3 invoices; INR is
+    # the payer's own currency.
+    @pytest.mark.parametrize("currency", ["AED", "AUD", "CAD", "CNY", "INR"])
     def test_unsupported_currency(self, currency: str) -> None:
-        with pytest.raises(ValueError, match="Unsupported currency"):
+        with pytest.raises(ValueError, match="Unsupported currency .*USD, EUR, GBP, SGD, JPY"):
             get_provider_configs(currency, usd_inr_rate=USD_INR, invoice_inr_rate=Decimal("1"))
 
-    @pytest.mark.parametrize("currency", ["usd", "Eur", "US", "USDD", " GBP", "", None, 840])
+    @pytest.mark.parametrize("currency", ["usd", "jpy", "Eur", "US", "USDD", " GBP", "", None, 840])
     def test_malformed_currency(self, currency: Any) -> None:
         with pytest.raises(ValueError, match="three-letter uppercase currency code"):
             get_provider_configs(currency, usd_inr_rate=USD_INR, invoice_inr_rate=Decimal("90"))
@@ -324,7 +356,7 @@ class TestUsdUnchanged:
 
 
 class TestConversion:
-    @pytest.mark.parametrize("currency", ["EUR", "GBP", "SGD"])
+    @pytest.mark.parametrize("currency", ["EUR", "GBP", "SGD", "JPY"])
     def test_fixed_and_intermediary_fees_converted(self, currency: str) -> None:
         rate = Fraction(RATES[currency])
         for config in configs(currency):
@@ -341,6 +373,16 @@ class TestConversion:
         assert bank.fixed_fee.quantize(Decimal("0.000001")) == Decimal("13.833333")  # 15 × 83/90
         assert bank.intermediary_fee.quantize(Decimal("0.000001")) == Decimal("18.444444")  # 20 × 83/90
 
+    def test_worked_conversion_jpy(self) -> None:
+        bank = configs("JPY")[0]
+        assert bank.fixed_fee.quantize(Decimal("0.0001")) == Decimal("2263.6364")  # 15 × 83/0.55
+        assert bank.intermediary_fee.quantize(Decimal("0.0001")) == Decimal("3018.1818")  # 20 × 83/0.55
+        assert bank.fee_currency == "JPY"
+
+    def test_wrong_direction_regression_jpy(self) -> None:
+        """USD 15 → JPY must be about ¥2,264, not 15 × 0.55/83 ≈ ¥0.10."""
+        assert configs("JPY")[0].fixed_fee > Decimal("2000")
+
     def test_wrong_direction_regression(self) -> None:
         """USD 15 → EUR must be 15 × 83/90 = 13.83, not 15 × 90/83 = 16.27."""
         fee = configs("EUR")[0].fixed_fee
@@ -348,7 +390,7 @@ class TestConversion:
         assert not close_to(fee, Fraction(15) * Fraction(90) / Fraction(83))
 
     def test_inr_value_of_converted_fee_is_preserved(self) -> None:
-        """A USD 15 fee costs ₹1,245 at ₹83/USD whatever the invoice currency."""
+        """A USD 15 fee costs ₹1,245 at ₹83/USD whatever the invoice currency, JPY included."""
         for currency in CURRENCIES:
             assert by_name(compare(currency))["Bank wire"].fixed_fee_inr == Decimal("1245.00")
             assert by_name(compare(currency))["Bank wire"].intermediary_fee_inr == Decimal("1660.00")
@@ -365,7 +407,7 @@ class TestConversion:
         quote = by_name(compare("GBP"))["Provider C"]
         assert quote.fixed_fee_inr == Decimal("2490.00")  # USD 30 × 83, not × 83 × 83/105
 
-    @pytest.mark.parametrize("currency", ["EUR", "GBP", "SGD"])
+    @pytest.mark.parametrize("currency", ["EUR", "GBP", "SGD", "JPY"])
     def test_all_four_providers(self, currency: str) -> None:
         assert [c.provider_name for c in configs(currency)] == list(NAMES)
 
@@ -381,7 +423,7 @@ class TestRateValidation:
         with pytest.raises(ValueError, match="USD/INR rate is missing"):
             get_provider_configs(currency, usd_inr_rate=None, invoice_inr_rate=RATES[currency])  # type: ignore[arg-type]
 
-    @pytest.mark.parametrize("currency", ["EUR", "GBP", "SGD"])
+    @pytest.mark.parametrize("currency", ["EUR", "GBP", "SGD", "JPY"])
     def test_missing_invoice_currency_rate(self, currency: str) -> None:
         with pytest.raises(ValueError, match=f"{currency}/INR rate is missing"):
             get_provider_configs(currency, usd_inr_rate=USD_INR)
@@ -452,18 +494,34 @@ class TestCostEngineIntegration:
     def test_each_provider_prices_alone(self, currency: str) -> None:
         for config in configs(currency):
             quote = calculate_payment_cost(
-                Invoice("X", AMOUNT, currency), config, RATES[currency], Decimal("0.18")
+                Invoice("X", AMOUNTS[currency], currency), config, RATES[currency], Decimal("0.18")
             )
             assert quote.total_additional_cost_inr == Decimal(EXPECTED[currency][config.provider_name][5])
 
-    @pytest.mark.parametrize("currency", ["EUR", "GBP", "SGD"])
+    @pytest.mark.parametrize("currency", ["EUR", "GBP", "SGD", "JPY"])
     def test_engine_still_rejects_mismatched_fee_currency(self, currency: str) -> None:
         usd_configs = get_provider_configs("USD", usd_inr_rate=USD_INR)
         with pytest.raises(ValueError, match="must match the invoice currency"):
-            compare_routes(Invoice("X", AMOUNT, currency), usd_configs, RATES[currency], Decimal("0.18"))
+            compare_routes(Invoice("X", AMOUNTS[currency], currency), usd_configs, RATES[currency], Decimal("0.18"))
         wrong = replace(configs(currency)[0], fee_currency="USD")
         with pytest.raises(ValueError, match="must match the invoice currency"):
-            calculate_payment_cost(Invoice("X", AMOUNT, currency), wrong, RATES[currency], Decimal("0.18"))
+            calculate_payment_cost(Invoice("X", AMOUNTS[currency], currency), wrong, RATES[currency], Decimal("0.18"))
+
+    @pytest.mark.parametrize("row", DATA_TEAM_PAYMENTS, ids=[r[0] for r in DATA_TEAM_PAYMENTS])
+    def test_matches_data_team_payments(self, row: tuple[str, ...]) -> None:
+        """Same results as the Data team's own synthetic payments, per-row rates."""
+        pid, provider_id, amount, currency, rate, usd_rate, fx, fees, total, debit = row
+        name = CANONICAL[provider_id][0]
+        config = {c.provider_name: c for c in get_provider_configs(
+            currency, usd_inr_rate=Decimal(usd_rate), invoice_inr_rate=Decimal(rate))}[name]
+        quote = calculate_payment_cost(
+            Invoice(pid, Decimal(amount), currency), config, Decimal(rate),
+            load_canonical_pricing().tax_rate,
+        )
+        assert quote.fx_markup_cost_inr == Decimal(fx)
+        assert quote.total_fee_cost_inr == Decimal(fees)
+        assert quote.total_additional_cost_inr == Decimal(total)
+        assert quote.total_rupee_outlay == Decimal(debit)
 
     def test_cost_quote_fields_unchanged(self) -> None:
         assert [f.name for f in fields(CostQuote)] == [
@@ -479,7 +537,42 @@ class TestCostEngineIntegration:
 # ---------------------------------------------------------------------------
 
 
+class TestProviderNaming:
+    def test_bank_wire_exact_spelling_everywhere(self) -> None:
+        raw = json.loads(CANONICAL_PATH.read_text(encoding="utf-8"))
+        assert [p["name"] for p in raw["providers"]] == ["Bank wire", "Provider A", "Provider B", "Provider C"]
+        assert [p.provider_name for p in load_canonical_pricing().providers] == list(NAMES)
+        for currency in CURRENCIES:
+            assert [c.provider_name for c in configs(currency)] == list(NAMES)
+            assert {q.provider_name for q in compare(currency).quotes} == set(NAMES)
+        assert compare("JPY").most_expensive_provider == "Bank wire"
+
+    def test_no_other_spelling_in_repository(self) -> None:
+        pattern = re.compile(r"bank[ _-]?wire", re.I)
+        bad = []
+        for path in REPO_ROOT.rglob("*"):
+            if ".git" in path.parts or path.suffix not in {".py", ".md", ".json", ".csv"}:
+                continue
+            for match in pattern.findall(path.read_text(encoding="utf-8")):
+                if match not in ("Bank wire", "bank_wire"):  # bank_wire: test function names
+                    bad.append(f"{path.relative_to(REPO_ROOT)}: {match}")
+        assert bad == []
+
+    def test_each_provider_listed_once(self) -> None:
+        pricing = load_canonical_pricing()
+        assert len({p.provider_id for p in pricing.providers}) == len(pricing.providers) == 4
+        assert len({p.provider_name.casefold() for p in pricing.providers}) == 4
+
+
 class TestSinglePricingSource:
+    def test_canonical_file_matches_data_team_source(self) -> None:
+        """Fails if providers.json drifts from the verified Data team copy.
+
+        If the Data team changes the file, re-verify it and update the hash
+        and the expected values on purpose.
+        """
+        assert hashlib.sha256(CANONICAL_PATH.read_bytes()).hexdigest() == DATA_TEAM_SOURCE_SHA256
+
     def test_only_one_providers_json_in_repository(self) -> None:
         found = [
             p for p in REPO_ROOT.rglob("providers.json")
@@ -511,6 +604,15 @@ class TestSinglePricingSource:
         )
         json.dumps(result)  # JSON-safe
         assert result["cheapest_provider"] == "Provider B"
+        assert result["most_expensive_provider"] == "Bank wire"
         assert result["quotes"][0]["total_additional_cost_inr"] == "1260.00"
+        jpy = namespace["cost_comparison"](
+            {"invoice_id": "INV-10", "amount": "150000", "currency": "JPY"},
+            {"USD": "83", "JPY": "0.55"},
+        )
+        assert jpy["quotes"][-1]["provider_name"] == "Bank wire"
+        assert jpy["quotes"][-1]["total_additional_cost_inr"] == "5010.25"
+        with pytest.raises(ValueError, match="Unsupported currency 'AED'"):
+            namespace["cost_comparison"]({"invoice_id": "X", "amount": "1", "currency": "AED"}, {"USD": "83", "AED": "22.6"})
         with pytest.raises(ValueError, match="EUR/INR rate is missing"):
             namespace["cost_comparison"]({"invoice_id": "X", "amount": "1", "currency": "EUR"}, {"USD": "83"})

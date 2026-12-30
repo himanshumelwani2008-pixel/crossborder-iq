@@ -68,7 +68,7 @@ DEFAULT_PROVIDERS_PATH = (
 )
 
 #: Invoice currencies that get_provider_configs supports.
-SUPPORTED_CURRENCIES: tuple[str, ...] = ("USD", "EUR", "GBP", "SGD")
+SUPPORTED_CURRENCIES: tuple[str, ...] = ("USD", "EUR", "GBP", "SGD", "JPY")
 
 #: The currency of the canonical fixed and intermediary fees.
 CANONICAL_FEE_CURRENCY = "USD"
@@ -316,12 +316,13 @@ def get_provider_configs(
     for an invoice in that currency.
 
     Args:
-        currency: ``"USD"``, ``"EUR"``, ``"GBP"`` or ``"SGD"``.
+        currency: ``"USD"``, ``"EUR"``, ``"GBP"``, ``"SGD"`` or ``"JPY"``.
         usd_inr_rate: INR per 1 USD. Always required.
         invoice_inr_rate: INR per 1 unit of ``currency``. Required for EUR,
-            GBP and SGD. For USD it may be left out; if given it must equal
-            ``usd_inr_rate``. This is also the ``mid_market_rate`` to pass
-            to ``compare_routes``.
+            GBP, SGD and JPY (for JPY: INR per 1 yen, such as
+            ``Decimal("0.5736")``, not per 100 yen). For USD it may be left
+            out; if given it must equal ``usd_inr_rate``. This is also the
+            ``mid_market_rate`` to pass to ``compare_routes``.
         pricing: Canonical pricing to use. Defaults to
             ``load_canonical_pricing()`` (the canonical file).
 
