@@ -66,7 +66,7 @@ def make_invoice(amount: str = "12000", currency: str = "USD") -> Invoice:
 def providers() -> list[ProviderConfig]:
     """The illustrative (fictional) provider configurations from the spec."""
     return [
-        make_provider("Bank Wire", "0.012", "15", "0.001", "25"),
+        make_provider("Bank wire", "0.012", "15", "0.001", "25"),
         make_provider("Provider A", "0.001", "2", "0.01", "0"),
         make_provider("Provider B", "0.002", "70", "0.0005", "0"),
         make_provider("Provider C", "0.006", "10", "0.003", "0"),
@@ -89,7 +89,7 @@ def reference_cost(a, r, m, f, i, p, t) -> Decimal:
 # ---------------------------------------------------------------------------
 
 EXPECTED_12000 = {
-    "Bank Wire": Decimal("17044.88"),
+    "Bank wire": Decimal("17044.88"),
     "Provider A": Decimal("12944.68"),
     "Provider B": Decimal("9435.44"),
     "Provider C": Decimal("10481.24"),
@@ -108,10 +108,10 @@ class TestNormalInvoice:
             "Provider B",
             "Provider C",
             "Provider A",
-            "Bank Wire",
+            "Bank wire",
         ]
         assert comparison.cheapest_provider == "Provider B"
-        assert comparison.most_expensive_provider == "Bank Wire"
+        assert comparison.most_expensive_provider == "Bank wire"
 
     def test_full_breakdown_bank_wire(self, providers):
         # A=12000, r=83, m=0.012, F=15, I=25, p=0.001, t=0.18
@@ -145,7 +145,7 @@ class TestNormalInvoice:
 # ---------------------------------------------------------------------------
 
 EXPECTED_500 = {
-    "Bank Wire": Decimal("4464.57"),
+    "Bank wire": Decimal("4464.57"),
     "Provider A": Decimal("727.08"),
     # Exact value is 6963.285; ROUND_HALF_UP gives 6963.29
     # (Python's default "banker's" rounding would give 6963.28).
@@ -165,7 +165,7 @@ class TestSmallInvoice:
         assert [q.provider_name for q in comparison.quotes] == [
             "Provider A",
             "Provider C",
-            "Bank Wire",
+            "Bank wire",
             "Provider B",
         ]
         assert comparison.cheapest_provider == "Provider A"
@@ -263,7 +263,7 @@ class TestExchangeRateValidation:
 
 class TestTaxValidation:
     def test_zero_tax(self, providers):
-        # Bank Wire @ 12000, no tax: 11952 + 4316 = 16268
+        # Bank wire @ 12000, no tax: 11952 + 4316 = 16268
         quote = calculate_payment_cost(make_invoice(), providers[0], RATE, Decimal("0"))
         assert quote.tax_amount_inr == Decimal("0.00")
         assert quote.total_additional_cost_inr == Decimal("16268.00")
@@ -376,7 +376,7 @@ class TestProviderList:
 
     def test_single_provider(self, providers):
         comparison = compare_routes(make_invoice(), providers[:1], RATE, TAX)
-        assert comparison.cheapest_provider == comparison.most_expensive_provider == "Bank Wire"
+        assert comparison.cheapest_provider == comparison.most_expensive_provider == "Bank wire"
 
     def test_invalid_provider_in_list_rejects_whole_request(self, providers):
         bad = replace(providers[3], fixed_fee=Decimal("-1"))
@@ -411,7 +411,7 @@ class TestInvoiceSizeExtremes:
         assert comparison.cheapest_provider == "Provider B"
         # 1e12*83*0.012 + 1.18*83*(15 + 25 + 1e9)
         # = 996,000,000,000 + 97,940,003,917.60
-        assert by_name(comparison)["Bank Wire"].total_additional_cost_inr == Decimal(
+        assert by_name(comparison)["Bank wire"].total_additional_cost_inr == Decimal(
             "1093940003917.60"
         )
 
@@ -603,7 +603,7 @@ class TestFinancialCorrectness:
         with localcontext() as ctx:
             ctx.prec = 3
             comparison = compare_routes(make_invoice(), providers, RATE, TAX)
-        assert by_name(comparison)["Bank Wire"].total_additional_cost_inr == Decimal(
+        assert by_name(comparison)["Bank wire"].total_additional_cost_inr == Decimal(
             "17044.88"
         )
 
@@ -653,7 +653,7 @@ class TestDecimalContextIsolation:
             quote = calculate_payment_cost(make_invoice(), providers[0], Decimal("83.17"), TAX)
             percent = calculate_true_cost_percentage(Decimal("1"), Decimal("3"), Decimal("7"))
         assert _comparison_values(result) == _comparison_values(expected)
-        assert quote == expected.quotes[[q.provider_name for q in expected.quotes].index("Bank Wire")]
+        assert quote == expected.quotes[[q.provider_name for q in expected.quotes].index("Bank wire")]
         assert percent == Decimal("4.7619")
 
     def test_other_caller_settings_do_not_interfere(self, providers):

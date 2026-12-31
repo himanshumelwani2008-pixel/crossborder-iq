@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Optional
 
 
 def _require_text(value: object, field_name: str) -> None:
@@ -24,6 +25,12 @@ def _require_text(value: object, field_name: str) -> None:
         raise ValueError(
             f"{field_name} must be text (str), got {type(value).__name__}."
         )
+
+
+def _require_optional_text(value: object, field_name: str) -> None:
+    """Raise ValueError unless ``value`` is None or a string."""
+    if value is not None:
+        _require_text(value, field_name)
 
 
 def _require_decimal(value: object, field_name: str) -> None:
@@ -78,6 +85,11 @@ class ProviderConfig:
         intermediary_fee: Intermediary bank charge, in ``fee_currency`` (``I``).
         fee_currency: Currency of ``fixed_fee`` and ``intermediary_fee``.
             Must equal the invoice currency in this version of the engine.
+        provider_id: Canonical id from providers.json, for example
+            ``"PROV_A"``, or None for a configuration built by hand.
+            Optional and last, so existing callers are unaffected; it is
+            copied unchanged into the ``CostQuote`` and never used in any
+            calculation.
     """
 
     provider_name: str
@@ -86,6 +98,7 @@ class ProviderConfig:
     percentage_fee: Decimal
     intermediary_fee: Decimal
     fee_currency: str
+    provider_id: Optional[str] = None
 
     def __post_init__(self) -> None:
         _require_text(self.provider_name, "provider_name")
@@ -94,6 +107,7 @@ class ProviderConfig:
         _require_decimal(self.percentage_fee, "percentage_fee")
         _require_decimal(self.intermediary_fee, "intermediary_fee")
         _require_text(self.fee_currency, "fee_currency")
+        _require_optional_text(self.provider_id, "provider_id")
 
 
 @dataclass(frozen=True)
@@ -120,6 +134,11 @@ class CostQuote:
         total_additional_cost_inr: FX markup cost plus total fee cost (``Cost``).
         total_rupee_outlay: ``A × r + Cost``, the rupees the payer spends in total.
         true_cost_percentage: ``Cost / (A × r) × 100``.
+        provider_id: The provider's canonical id (``ProviderConfig.provider_id``),
+            for example ``"PROV_A"``. Always set for quotes priced from
+            providers.json (``get_provider_configs`` or
+            ``quote_invoice_routes``); None only for a hand-built
+            ``ProviderConfig`` without an id. Never trimmed or changed.
     """
 
     provider_name: str
@@ -135,6 +154,7 @@ class CostQuote:
     total_additional_cost_inr: Decimal
     total_rupee_outlay: Decimal
     true_cost_percentage: Decimal
+    provider_id: Optional[str] = None
 
 
 @dataclass(frozen=True)

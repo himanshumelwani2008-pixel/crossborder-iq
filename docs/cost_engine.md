@@ -1,12 +1,16 @@
 # Cost Engine – Backend A, Module 1
 
 > **Prototype notice.** CrossBorder IQ is a hackathon prototype. It does **not**
-> move real money. "Bank Wire", "Provider A", "Provider B" and "Provider C" are
+> move real money. "Bank wire", "Provider A", "Provider B" and "Provider C" are
 > **fictional** routes, and every fee in this document is a made-up example,
 > not real-world pricing.
 
-Code: `backend/cost_models.py`, `backend/cost_engine.py`
-Tests: `tests/test_cost_engine.py`
+Code: `backend/cost_models.py`, `backend/cost_engine.py`,
+`backend/provider_configs.py` (provider configurations from the canonical
+pricing file, section 18), `backend/route_quotes.py` (quotes with provider
+ids for Backend C, section 18)
+Tests: `tests/test_cost_engine.py`, `tests/test_provider_configs.py`,
+`tests/test_route_quotes.py`
 
 ---
 
@@ -158,7 +162,11 @@ tax_rate = Decimal("0.18")        # 18%
 ```
 
 The provider list and the rate are **inputs**: the engine contains no
-provider prices and fetches no exchange rates.
+provider prices and fetches no exchange rates. Provider configurations for
+USD, EUR and JPY invoices come from the canonical pricing file through
+`backend/provider_configs.py` (section 18); GBP, SGD, AED, AUD and CAD are
+supported by the conversion but their pricing is disabled until explicit
+Data-team confirmation.
 
 ## 10. Output format
 
@@ -174,8 +182,14 @@ provider prices and fetches no exchange rates.
 | `most_expensive_provider` | `str` | Name of `quotes[-1]` |
 
 Each `CostQuote` has: `provider_name`, `invoice_amount`, `invoice_currency`,
-`mid_market_rate`, and the nine calculated fields in the table in section 8.
-All numbers are `Decimal`. All model objects are frozen (read-only).
+`mid_market_rate`, the nine calculated fields in the table in section 8, and
+finally `provider_id`: the provider's canonical id copied unchanged from
+`ProviderConfig.provider_id`. Both `provider_id` fields are optional and
+default to `None`, so configurations built by hand, as in the examples
+here, work as before; configurations from `get_provider_configs`
+(section 18) always carry the id. It is never used in any calculation or in
+ranking. All numbers are `Decimal`. All model objects are frozen
+(read-only).
 
 ## 11. Public functions (`backend/cost_engine.py`)
 
@@ -219,7 +233,7 @@ Every invalid input raises a `ValueError` with a plain message, for example:
 | Rate 0 or negative | `Mid-market exchange rate must be greater than zero` |
 | Tax `18` instead of `0.18` | `Tax rate must be a decimal from 0 to 1` |
 | `fx_markup = 1` (meant 1%) | `fx_markup must be a decimal below 1` |
-| Negative fee | `Bank Wire: fixed_fee cannot be negative` |
+| Negative fee | `Bank wire: fixed_fee cannot be negative` |
 | Fee currency ≠ invoice currency | `fee_currency 'EUR' must match the invoice currency 'USD'` |
 | Empty provider list | `At least one provider configuration is required.` |
 | Two providers with the same name | `Duplicate provider name: 'Provider A'` |
@@ -292,6 +306,10 @@ Notes for Backend C:
   values like `9435.44` stay exact.
 - The provider list and the mid-market rate come from the data teammate's
   dataset. The tax rate is a project setting.
+- **Provider list**: build it with `get_provider_configs` from the
+  canonical pricing file, which also converts USD fees for the other seven
+  supported currencies; or call `quote_invoice_routes`, which does all of
+  it and adds provider ids. See section 18.
 
 ## 15. Worked example: USD 12,000 at ₹83, 18% tax
 
@@ -299,16 +317,16 @@ Invoice value `A × r = 12,000 × 83 = ₹996,000`.
 
 | Provider | FX markup | Fees before tax | Tax (18%) | **Total cost** | True cost % | Total outlay |
 |---|---:|---:|---:|---:|---:|---:|
-| Bank Wire | 11,952.00 | 4,316.00 | 776.88 | **17,044.88** | 1.7113 | 1,013,044.88 |
+| Bank wire | 11,952.00 | 4,316.00 | 776.88 | **17,044.88** | 1.7113 | 1,013,044.88 |
 | Provider A | 996.00 | 10,126.00 | 1,822.68 | **12,944.68** | 1.2997 | 1,008,944.68 |
 | Provider B | 1,992.00 | 6,308.00 | 1,135.44 | **9,435.44** | 0.9473 | 1,005,435.44 |
 | Provider C | 5,976.00 | 3,818.00 | 687.24 | **10,481.24** | 1.0523 | 1,006,481.24 |
 
-Bank Wire step by step: FX `12,000 × 83 × 0.012 = 11,952`. Fees before tax
+Bank wire step by step: FX `12,000 × 83 × 0.012 = 11,952`. Fees before tax
 `83 × (15 + 25 + 0.001 × 12,000) = 83 × 52 = 4,316`. Tax `0.18 × 4,316 = 776.88`.
 Total `11,952 + 4,316 + 776.88 = 17,044.88`.
 
-**Ranking:** Provider B → Provider C → Provider A → Bank Wire.
+**Ranking:** Provider B → Provider C → Provider A → Bank wire.
 Provider B's large flat fee (USD 70) is small next to a big invoice, and its
 markup and percentage fee are low.
 
@@ -318,7 +336,7 @@ Invoice value `500 × 83 = ₹41,500`.
 
 | Provider | FX markup | Fees before tax | Tax (18%) | **Total cost** | True cost % | Total outlay |
 |---|---:|---:|---:|---:|---:|---:|
-| Bank Wire | 498.00 | 3,361.50 | 605.07 | **4,464.57** | 10.7580 | 45,964.57 |
+| Bank wire | 498.00 | 3,361.50 | 605.07 | **4,464.57** | 10.7580 | 45,964.57 |
 | Provider A | 41.50 | 581.00 | 104.58 | **727.08** | 1.7520 | 42,227.08 |
 | Provider B | 83.00 | 5,830.75 | 1,049.54 | **6,963.29** | 16.7790 | 48,463.29 |
 | Provider C | 249.00 | 954.50 | 171.81 | **1,375.31** | 3.3140 | 42,875.31 |
@@ -326,7 +344,7 @@ Invoice value `500 × 83 = ₹41,500`.
 Provider B's exact total is ₹6,963.285, which `ROUND_HALF_UP` rounds to
 ₹6,963.29. (Python's default "banker's rounding" would give 6,963.28.)
 
-**Ranking:** Provider A → Provider C → Bank Wire → Provider B.
+**Ranking:** Provider A → Provider C → Bank wire → Provider B.
 The order is almost reversed. On a small invoice, Provider B's USD 70 flat
 fee becomes the biggest cost, and Provider A's tiny fixed fee wins. **The
 best route depends on the invoice size**, which is why the engine
@@ -338,6 +356,11 @@ calculates rather than assuming.
 - **Same-currency fees.** `F` and `I` must be in the invoice currency.
   Fees in another currency (for example a USD fee on a EUR invoice) are
   rejected rather than converted.
+- **Canonical fees are in USD.** For EUR and JPY invoices the fixed
+  and intermediary fees are converted from USD with the supplied rates
+  (section 18); for GBP, SGD, AED, AUD and CAD that conversion is disabled
+  until explicit Data-team confirmation. Providers that really charge in the local currency would need
+  currency-specific prices in the canonical file.
 - **One flat tax rate** on all service fees, supplied by the caller. Real
   Indian GST and TCS rules on foreign remittances are more complex and are
   not modelled.
@@ -354,3 +377,322 @@ calculates rather than assuming.
   separate modules.
 - `fx_markup` and `percentage_fee` must be below 1 (100%), and tax must be
   0–1. This is to catch whole-percentage mistakes such as `18` for 18%.
+
+## 18. Provider configurations: canonical pricing and currency conversion
+
+Code: `backend/provider_configs.py`, `backend/route_quotes.py` · Tests:
+`tests/test_provider_configs.py`, `tests/test_route_quotes.py`
+
+```
+providers.json → load_canonical_pricing() → get_provider_configs() → compare_routes() → quote_invoice_routes()
+(Data team,      (validated, unchanged)      (fees in invoice        (engine,            (adds provider_id,
+ USD fees)                                    currency)               unchanged)          available/unavailable)
+```
+
+**The Backend C integration contract** (exact signatures, `CostQuote`
+schema, example responses, errors, Data package pin, handoff rules, FX
+freshness and open dependencies) is in
+[backend_c_integration.md](backend_c_integration.md). This section explains
+the pricing and conversion behind it.
+
+A currency can be quoted only if all three hold:
+
+- **Supported:** the conversion logic handles it (`SUPPORTED_CURRENCIES`:
+  USD, EUR, GBP, SGD, JPY, AED, AUD, CAD).
+- **Pricing enabled** (`PRICING_ENABLED_CURRENCIES`: USD, EUR, JPY). This
+  is a project decision, **not Data-team approval**: no currency has
+  explicit written Data-team pricing approval. USD and JPY keep their
+  existing supported behaviour; EUR pricing is enabled, but EUR quotes need
+  an approved, matching EUR rate. **GBP, SGD, AED, AUD and CAD are
+  disabled** until explicit written Data-team confirmation, so
+  `get_provider_configs` refuses them and `quote_invoice_routes` returns
+  `pricing_not_approved`.
+- **Rate available:** an approved, valid rate is supplied. With the shared
+  snapshot `12_live_data/fx_latest.json` (2026-12-28) EUR has none.
+
+| Currency | Supported | Explicit Data approval | Pricing | Rate in `fx_latest.json` | Quotable now |
+|---|---|---|---|---|---|
+| USD, JPY | Yes (USD no conversion; JPY per 1 yen) | None recorded | **Enabled** (existing behaviour preserved) | Yes | **Yes** |
+| EUR | Yes | None recorded | **Enabled** (project decision) | **No** | **No**: `missing_rate` |
+| GBP, SGD, AUD, CAD | Yes | None recorded | **Disabled** | Yes | **No**: `pricing_not_approved` |
+| AED | Yes | None recorded | **Disabled** | **No** | **No**: `pricing_not_approved` |
+
+Historical consistency and the Data team's written formula guidance are
+described below and in
+[backend_c_integration.md](backend_c_integration.md), section 6; neither is
+an approval.
+
+### Canonical pricing: one source of truth
+
+- **Location:** `crossborder-iq-data/07_synthetic_demo_data/providers.json`.
+- **Official source:** the Data package `CrossBorderIQ_Updated_2026-12-29_Updated.zip`
+  (pin and verification: [backend_c_integration.md](backend_c_integration.md),
+  section 2). The Data team confirms that
+  there is no separate Data branch or commit.
+- **Copy in this repository (not yet verified against the official ZIP):**
+  taken byte for byte from `crossborder-iq-data/07_synthetic_demo_data/providers.json`
+  on branch `upload/crossborder-iq-2026-12-29` (commit `8e11df9`, whose
+  message says it was uploaded from a ZIP of that name). SHA-256
+  `d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74`. A
+  test fails if this copy ever changes. It is byte-identical to the file in
+  the unverified reference archive (a reference-package test). Whether it
+  equals the file in the official package is checked by the same test once
+  the official ZIP is available.
+- **No other copies.** `backend/provider_configs.py` contains no fee
+  values. Other backend components must use `get_provider_configs` (or
+  `load_canonical_pricing`) instead of keeping their own fee tables. The
+  providers in sections 15–16 and in `tests/test_cost_engine.py` are older
+  fixed test examples for the engine's formula, not provider pricing.
+- **Synthetic data.** The file's own note: *"Made-up providers. Not real
+  companies or real prices."* Replace it with verified pricing before any
+  real use.
+- **Provider names.** Exactly as in the file: `Bank wire` (lower-case
+  "w"), `Provider A`, `Provider B`, `Provider C`. They appear unchanged in
+  `ProviderConfig.provider_name`, `CostQuote.provider_name` and
+  `cheapest_provider` / `most_expensive_provider`, so API responses show
+  the same text. `provider_id` (`BANK`, `PROV_A`, `PROV_B`, `PROV_C`) is
+  the key: `get_provider_configs` puts it on every `ProviderConfig`, and
+  the engine copies it into every `CostQuote`. Ids and names are read
+  exactly as written: never trimmed, renamed or invented. The Data team owns
+  them and has not formally confirmed that they are permanently stable.
+
+Schema (fields read by `load_canonical_pricing`):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `gst_rate_on_fees` | number, 0–1 | Tax on service fees (0.18 = 18%); pass as `tax_rate` |
+| `providers[]` | list, not empty | One entry per provider, in display order |
+| `provider_id` | text, unique | Stable id: `BANK`, `PROV_A`, `PROV_B`, `PROV_C` |
+| `name` | text, unique (ignoring case) | Display name: `Bank wire`, `Provider A`, `Provider B`, `Provider C` |
+| `fx_markup` | number, 0 to below 1 | Markup on the mid-market rate (0.018 = 1.8%) |
+| `fixed_fee_usd` | number ≥ 0 | Flat fee per payment, **in USD** |
+| `percentage_fee` | number, 0 to below 1 | Share of the invoice amount (0.001 = 0.1%) |
+| `intermediary_charge_usd` | number ≥ 0 | Intermediary bank charge, **in USD** |
+
+Other fields (`note`, and `settle_min_days`, `settle_max_days`,
+`cutoff_ist`, which concern arrival times) are allowed and not read here.
+Numbers are parsed directly into exact `Decimal` values, never through
+`float`.
+
+Current canonical values:
+
+| id | Name | FX markup | Fixed fee (USD) | Percentage fee | Intermediary (USD) |
+|---|---|---:|---:|---:|---:|
+| BANK | Bank wire | 0.018 | 15 | 0.001 | 20 |
+| PROV_A | Provider A | 0.006 | 5 | 0.004 | 0 |
+| PROV_B | Provider B | 0.014 | 0 | 0 | 0 |
+| PROV_C | Provider C | 0.004 | 30 | 0.002 | 10 |
+
+### Currency conversion
+
+The engine needs `fixed_fee` and `intermediary_fee` in the **invoice
+currency** (`fee_currency` must equal the invoice currency, section 17).
+`get_provider_configs` converts the two USD fees:
+
+```
+fee_in_invoice_currency = fee_usd × (usd_inr_rate / invoice_inr_rate)
+```
+
+Both rates are **INR per 1 unit** of the named currency (`usd_inr_rate =
+Decimal("83")` means ₹83 per USD). Example: USD 15 at ₹83/USD and ₹90/EUR
+is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
+`13.8333… × 90 = ₹1,245.00`, the same rupee cost as USD 15 × 83.
+
+| Value | Converted? | Why |
+|---|---|---|
+| `fixed_fee` | **Yes**, USD → invoice currency | Amount in USD |
+| `intermediary_fee` | **Yes**, USD → invoice currency | Amount in USD |
+| `fx_markup` | No | A rate, not an amount |
+| `percentage_fee` | No | A rate, not an amount |
+| USD invoice | No conversion at all | Fees are already in USD |
+
+- **Precision and rounding:** converted fees keep 50 significant digits and
+  are **not rounded**. The engine rounds each INR result once, to 2 places
+  with `ROUND_HALF_UP`, as before. Fees are converted once, here; the
+  engine converts to INR once.
+- **Rates required:**
+  - USD invoice: `usd_inr_rate` only. `invoice_inr_rate` may be left out;
+    if given it must equal `usd_inr_rate`.
+  - EUR or JPY: `usd_inr_rate` and `invoice_inr_rate` (INR per 1 EUR or
+    per 1 yen).
+  - GBP, SGD, AED, AUD, CAD: refused before any rate is checked (pricing
+    disabled).
+- **JPY:** the rate is INR per **1 yen** (about 0.57), not per 100 yen. A
+  per-100-yen figure (about 57) would be accepted as a valid number and give
+  fees 100 times too small, so the integration layer must pass per-unit
+  rates, as the Data team's files do. Example: USD 15 at ₹83/USD and
+  ₹0.55/JPY is `15 × 83 / 0.55 = ¥2,263.6363…`, which costs ₹1,245.00.
+- **Same as the Data team's formula guidance.** Their pack's `README.md`
+  ("Cost formula", seen only in the unverified reference archive) says
+  "For EUR, GBP, SGD or JPY use" `Cost = A·r·m + (1+t)·(r_usd·(F + I) + r·p·A)`.
+  Converting F and I to `F·r_usd/r` and multiplying by `r` in the engine
+  gives exactly that. This is written guidance on the method, **not an
+  approval** of pricing for those currencies.
+- **Historical consistency, not approval.** All 500 of their synthetic
+  payments (USD 144, EUR 108, JPY 88, SGD 81, GBP 79), priced with their
+  own per-row rates, match their FX cost, fees with GST, total cost and
+  total debit to the paisa (GBP and SGD through the conversion and engine
+  directly, since they are disabled). Eight rows are kept as fixed tests,
+  and the full 500-row check runs whenever the Data files are present.
+- **GBP and SGD: pricing disabled until explicit Data-team confirmation**,
+  despite the guidance and the matching history above, because neither is
+  an explicit approval.
+- **AED, AUD and CAD: pricing disabled until explicit written Data-team
+  approval.** They appear in no Data-priced record and in no Data formula
+  guidance, and the latest Data status does not confirm approval of
+  converting the USD fixed and intermediary fees into them. So no AED, AUD
+  or CAD pricing is produced, even where an FX rate exists (AUD and CAD are
+  in `fx_latest.json`): an available rate does not make a currency
+  quotable. The conversion itself is supported and tested, and enabling a
+  currency after confirmation is a change to `PRICING_ENABLED_CURRENCIES`
+  only. Even then the prices would be synthetic demonstration values, not
+  real-world provider prices (the file itself says *"Made-up providers. Not
+  real companies or real prices."*).
+- **EUR: no rate for the shared snapshot's observation date.** The shared
+  snapshot `12_live_data/fx_latest.json` is observed on **2026-12-28**
+  (every rate in it has `as_of` 2026-12-28), and it contains no `EUR_INR`;
+  neither does `fx_last_good.json`. The package's EUR values are both dated
+  **2026-12-24**, and they disagree slightly:
+  - **99.3505**: `12_live_data/ecb_official_snapshot_2026-12-24.*`
+    (status `CACHED`), `01_fx_rates/latest_rates_cache.json` (`cached`)
+    and `latest_rates_fallback.json` (`fallback`). All are dated 2026-12-24
+    and were retrieved on 2026-12-28; the source is the ECB euro reference
+    rates.
+  - **99.345469**: `01_fx_rates/reference_snapshot_2026-12-24.json`
+    (`DATED_OFFLINE_REFERENCE_SNAPSHOT`, ECB via api.frankfurter.dev) and
+    the 2026-12-24 row of `fx_inr_per_unit_daily.csv`.
+
+  Neither matches the snapshot's 2026-12-28 observation date. Mixing ECB
+  observation dates within one quote (USD from 28 Dec, EUR from 24 Dec)
+  would be inconsistent, so neither value is used and no replacement is
+  invented. EUR stays unavailable until a verified, approved EUR rate from
+  the same ECB observation date as the shared snapshot is supplied.
+  `quote_invoice_routes` does not see dates, so keeping one observation
+  date per quote is the integration layer's rule.
+- **No approved AED rate exists.** Checked in every FX file on the Data
+  branch (table below): none contains AED. AED figures appear only as
+  synthetic per-row rates in `10_priority3_synthetic_data/` (generated from
+  a hard-coded base of 25.0 with noise), and as quarterly interbank rates in
+  the World Bank remittance survey (`03_payment_costs/`, latest 2025 Q3).
+  Neither is an FX rate source, so neither is used, and no rate is derived
+  (for example from the USD peg). AED needs both an approved rate source
+  and pricing approval.
+- **Rates come from the Data/integration layer** (for example the Data
+  team's `USD_INR` and `EUR_INR` values, which use the same "INR per 1 unit"
+  convention). Nothing here, and nothing in the cost engine, fetches rates or
+  calls an external service. A missing rate is an error; no rate is ever
+  substituted.
+
+### Data package and Backend C handoff
+
+The official Data package pin (filename, revision, SHA-256), its
+verification and extraction steps, the shared dataset-test procedure and the
+Backend C handoff rules are in [backend_c_integration.md](backend_c_integration.md),
+sections 2 and 10. The official package has not yet been verified by
+Backend A.
+
+### Data team FX sources (as seen on branch `upload/crossborder-iq-2026-12-29`; re-confirm against the verified package)
+
+All are **INR per 1 unit** of the foreign currency (stated in each file's
+`quote_convention`, or in `DATA_DICTIONARY.md` for the CSVs). JPY is per
+1 yen.
+
+| Path (under `crossborder-iq-data/`) | Fields | Date | AUD | CAD | AED |
+|---|---|---|---|---|---|
+| `01_fx_rates/fx_inr_per_unit_daily.csv` | `date`, then one column per currency: USD, EUR, GBP, SGD, JPY, CNY, AUD, CAD, CHF, HKD, THB, MYR, KRW | Daily, 2014-12-31 to 2026-12-24 (3,069 rows) | Yes | Yes | **No** |
+| `01_fx_rates/reference_snapshot_2026-12-24.json` | `rates` keyed `USD`, `EUR`, ... | 2026-12-24 | Yes | Yes | **No** |
+| `01_fx_rates/latest_rates_cache.json`, `latest_rates_fallback.json` | `rates` keyed `USD_INR`, ... with `value`, `as_of`, `status` | 2026-12-24 (`cached` / `fallback`) | Yes | Yes | **No** |
+| `12_live_data/ecb_official_snapshot_2026-12-24.csv` / `.json` | `currency`, `inr_per_unit`, `observation_date`, `source`, `status`, `rate_type` | 2026-12-24 (`CACHED`, ECB) | Yes | Yes | **No** |
+| `12_live_data/fx_latest.json`, `fx_last_good.json` | `rates` keyed `USD_INR`, ... | 2026-12-28 (`live`) | Yes | Yes | **No** (and no `EUR_INR`) |
+| `01_fx_rates/usd_inr_fed_h10_daily.csv`, `fx_provider_comparison_daily.csv` | USD/INR only | to 2026-12-18 | – | – | – |
+
+Per the Data team's notes these are reference rates, not rates a provider
+guarantees. **The current integration snapshot is `12_live_data/fx_latest.json`.**
+Choosing and approving the rate source, and its freshness, is the
+integration layer's job, with the Data team (no freshness policy exists yet;
+see [backend_c_integration.md](backend_c_integration.md), section 11).
+Backend A only requires valid INR-per-unit Decimals and never fills a gap
+from another file.
+
+### Interfaces, errors and API contract
+
+See [backend_c_integration.md](backend_c_integration.md): exact signatures
+(section 4), `CostQuote` and result schemas (5), example responses checked
+against the code (7), errors (8), dataset coverage and the historical
+500-payment check (13).
+
+### Ownership
+
+| Area | Owner |
+|---|---|
+| Provider identity (`provider_id`, `name`) and seed records (`providers.json` entries) | **Data team** |
+| Pricing logic, currency conversion and pricing values (fees, markups, tax rate) | **Backend A**, coordinating changes with the Data team |
+| API exposing `provider_id` and `provider_name` | **Backend C**, consuming `quote_invoice_routes` (contract: [backend_c_integration.md](backend_c_integration.md)) |
+| Display of provider information | **Frontend**, from Backend C's API |
+
+Because both identity and pricing values live in one file, a pricing change
+is a change to the Data team's file: Backend A proposes it through a pull
+request that the Data team reviews. Backend A never edits ids or names. If
+pricing ever needs fields the file lacks (for example per-currency fees),
+they would be added there the same way, keeping the current fields so
+existing readers still work.
+
+### Worked examples: 1,000 units (¥150,000), 18% tax
+
+Illustrative rates (test fixtures, **not live rates**), INR per 1 unit:
+USD 83, EUR 90, GBP 105, SGD 62, JPY 0.55, AED 22.6, AUD 54, CAD 61. These
+show the arithmetic only. The EUR column is **hypothetical** (no approved
+EUR rate today), and the GBP, SGD, AED, AUD and CAD columns are
+**hypothetical**: their pricing is disabled, so the code refuses to produce
+them; they show what the conversion would give once enabled.
+Total additional cost in INR:
+
+| Provider | USD | EUR (hypothetical) | GBP (hypothetical) | SGD (hypothetical) | JPY (¥150,000) | AED (hypothetical) | AUD (hypothetical) | CAD (hypothetical) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Provider B (`PROV_B`) | 1,162.00 | 1,260.00 | 1,470.00 | 868.00 | 1,155.00 | 316.40 | 756.00 | 854.00 |
+| Provider A (`PROV_A`) | 1,379.46 | 1,454.50 | 1,615.30 | 1,154.34 | 1,374.10 | 731.97 | 1,068.58 | 1,143.62 |
+| Provider C (`PROV_C`) | 4,445.48 | 4,490.00 | 4,585.40 | 4,311.92 | 4,442.30 | **4,061.34** | 4,261.04 | 4,305.56 |
+| Bank wire (`BANK`) | 5,019.84 | 5,154.10 | 5,441.80 | 4,617.06 | 5,010.25 | 3,861.37 | 4,463.62 | 4,597.88 |
+
+Provider B is cheapest everywhere. Bank wire is the most expensive except
+for AED 1,000 (worth only ₹22,600). On so small an invoice the flat fees
+dominate: Provider C charges USD 40 in fixed and intermediary fees against
+Bank wire's USD 35, and Bank wire's higher FX markup adds little.
+
+Bank wire in EUR, in full (fees converted: EUR 13.8333… fixed, EUR
+18.4444… intermediary):
+
+| Item | Calculation | INR |
+|---|---|---:|
+| Invoice principal | 1,000 × 90 | 90,000.00 |
+| FX markup | 1,000 × 90 × 0.018 | 1,620.00 |
+| Fixed fee | (15 × 83/90) × 90 | 1,245.00 |
+| Percentage fee | 0.001 × 1,000 × 90 | 90.00 |
+| Intermediary fee | (20 × 83/90) × 90 | 1,660.00 |
+| Tax | 0.18 × (1,245 + 90 + 1,660) | 539.10 |
+| **Total additional cost** | 1,620 + 2,995 + 539.10 | **5,154.10** |
+| **Total rupee outlay** | 90,000 + 5,154.10 | **95,154.10** |
+
+Bank wire in JPY (fees converted: ¥2,263.6363… fixed, ¥3,018.1818…
+intermediary):
+
+| Item | Calculation | INR |
+|---|---|---:|
+| Invoice principal | 150,000 × 0.55 | 82,500.00 |
+| FX markup | 150,000 × 0.55 × 0.018 | 1,485.00 |
+| Fixed fee | (15 × 83/0.55) × 0.55 | 1,245.00 |
+| Percentage fee | 0.001 × 150,000 × 0.55 | 82.50 |
+| Intermediary fee | (20 × 83/0.55) × 0.55 | 1,660.00 |
+| Tax | 0.18 × (1,245 + 82.50 + 1,660) | 537.75 |
+| **Total additional cost** | 1,485 + 2,987.50 + 537.75 | **5,010.25** |
+| **Total rupee outlay** | 82,500 + 5,010.25 | **87,510.25** |
+
+`total_rupee_outlay = invoice_amount × mid_market_rate +
+total_additional_cost_inr`, rounded to 2 places with `ROUND_HALF_UP`. All
+32 provider-and-currency results (8 currencies × 4 providers) are checked in
+`tests/test_provider_configs.py` against values worked out separately with
+exact fractions (GBP, SGD, AED, AUD and CAD through `convert_usd_fee`
+directly, as `get_provider_configs` refuses them).
+
+The Backend C integration example is in
+[backend_c_integration.md](backend_c_integration.md), section 9.

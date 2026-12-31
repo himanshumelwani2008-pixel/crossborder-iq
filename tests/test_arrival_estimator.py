@@ -721,7 +721,7 @@ class TestExplanation:
 @pytest.fixture
 def four_providers() -> list[ProviderArrivalConfig]:
     return [
-        provider("Bank Wire", cutoff=time(14, 0)),
+        provider("Bank wire", cutoff=time(14, 0)),
         provider("Provider A"),
         provider("Provider B", tz="Europe/London"),
         provider("Provider C"),
@@ -731,7 +731,7 @@ def four_providers() -> list[ProviderArrivalConfig]:
 @pytest.fixture
 def four_histories() -> list[SettlementObservation]:
     return (
-        history("Bank Wire", 3, 4, 5)
+        history("Bank wire", 3, 4, 5)
         + history("Provider A", 1, 1, 2)
         + history("Provider B", 0, 1, 1)
         + history("Provider C", 2, 2, 3)
@@ -746,14 +746,14 @@ class TestComparison:
         # Mon 5 Jan 10:00 IST (04:30 London): everyone processes Mon 5 Jan.
         result = compare_arrivals(ist(2026, 1, 5, 10), four_providers, four_histories, "INR-USD")
         names = [r.provider_name for r in result.results]
-        assert names == ["Provider B", "Provider A", "Provider C", "Bank Wire"]
+        assert names == ["Provider B", "Provider A", "Provider C", "Bank wire"]
         expected = {r.provider_name: r.estimate.expected_arrival for r in result.results
                     if r.estimate is not None}
         assert expected == {
             "Provider B": date(2026, 1, 6),
             "Provider A": date(2026, 1, 6),
             "Provider C": date(2026, 1, 7),
-            "Bank Wire": date(2026, 1, 9),  # 3,4,5 → median 4 → Mon + 4
+            "Bank wire": date(2026, 1, 9),  # 3,4,5 → median 4 → Mon + 4
         }
         assert result.earliest_expected_provider == "Provider B"
         assert all(r.status is ArrivalStatus.ESTIMATED for r in result.results)
@@ -804,8 +804,8 @@ class TestComparison:
         four_providers[0] = replace(four_providers[0], supported_corridors=frozenset({"INR-EUR"}))
         result = compare_arrivals(ist(2026, 1, 5, 10), four_providers, four_histories, "INR-USD")
         by_name = {r.provider_name: r for r in result.results}
-        assert by_name["Bank Wire"].status is ArrivalStatus.ERROR
-        assert "not supported" in (by_name["Bank Wire"].error or "")
+        assert by_name["Bank wire"].status is ArrivalStatus.ERROR
+        assert "not supported" in (by_name["Bank wire"].error or "")
 
     def test_empty_provider_name_is_per_provider_error(
         self, four_histories: list[SettlementObservation]
@@ -843,7 +843,7 @@ class TestComparison:
         assert result.earliest_expected_provider is None
         assert all(r.status is ArrivalStatus.INSUFFICIENT_DATA for r in result.results)
         assert [r.provider_name for r in result.results] == [
-            "Bank Wire", "Provider A", "Provider B", "Provider C"
+            "Bank wire", "Provider A", "Provider B", "Provider C"
         ]
 
     def test_identity_preserved(
@@ -860,14 +860,14 @@ class TestComparison:
         self, four_providers: list[ProviderArrivalConfig],
         four_histories: list[SettlementObservation],
     ) -> None:
-        # 14:30 IST = 09:00 London: after Bank Wire's 14:00 cutoff only.
+        # 14:30 IST = 09:00 London: after Bank wire's 14:00 cutoff only.
         result = compare_arrivals(ist(2026, 1, 5, 14, 30), four_providers, four_histories, "INR-USD")
         processing_dates = {
             r.provider_name: r.estimate.processing_date
             for r in result.results if r.estimate is not None
         }
         assert processing_dates == {
-            "Bank Wire": date(2026, 1, 6),
+            "Bank wire": date(2026, 1, 6),
             "Provider A": date(2026, 1, 5),
             "Provider B": date(2026, 1, 5),
             "Provider C": date(2026, 1, 5),
@@ -907,7 +907,7 @@ class TestIntegration:
 
         comparison = compare_routes(
             Invoice("INV001", Decimal("12000"), "USD"),
-            [ProviderConfig("Bank Wire", Decimal("0.012"), Decimal("15"),
+            [ProviderConfig("Bank wire", Decimal("0.012"), Decimal("15"),
                             Decimal("0.001"), Decimal("25"), "USD")],
             Decimal("83"), Decimal("0.18"),
         )
