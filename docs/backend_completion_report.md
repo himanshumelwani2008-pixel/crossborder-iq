@@ -1,6 +1,8 @@
 # Backend completion report
 
-Branch `integration/complete-backend`, local only. **Nothing was pushed or merged.**
+Branch `integration/complete-backend` was pushed to GitHub on 1 January 2027 at commit
+`9e472f2828a3efad5eff5a0fa2e6a684a4af81a2`. This report was updated afterwards in a
+documentation-only commit. **No pull request was created and nothing was merged.**
 Synthetic prototype; not production ready.
 
 ## What works
@@ -35,7 +37,7 @@ as correct matches, which C flags. The Data team's own script uses 0.1%, as C do
 kept until Data and the Backend C owner confirm otherwise. See `backend_c.md`.
 
 ## Needs approval or confirmation
-- Push of this branch; merge of PR #3 (included in the branch).
+- Merge of PR #3 (included in the branch).
 - Data: approval for USD, EUR, JPY, GBP, SGD pricing; a fresh FX file; an AED source;
   `retrieved_at` or `fetched_at`; Priority 3 provider equivalence.
 - Data and Backend C owner: confirm the tolerance and date window; Backend B owner's review of the changes to B.
