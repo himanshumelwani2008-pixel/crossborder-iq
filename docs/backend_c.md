@@ -219,3 +219,53 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pytest tests -v
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
+
+## Milestone 1: payment records (read-only)
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /payments` | Filters: `status`, `supplier_id`, `invoice_id`, `source_generation` (`priority3`, `mock`). `limit` 1-200 (default 50), `offset`. |
+| `GET /payments/{payment_id}` | One payment with its history. |
+
+Data: set `CBIQ_PRIORITY3_DIR` to the folder with `priority3_payments.csv`,
+`priority3_invoices.csv`, `priority3_bank_statement.csv` and
+`priority3_supplier_master.csv`. If unset, `crossborder-iq-data/10_priority3_synthetic_data`
+in the project root is used when present. Restart the server after changing files.
+
+Windows PowerShell:
+
+    $env:CBIQ_PRIORITY3_DIR = "C:\path\to\10_priority3_synthetic_data"
+    uvicorn app.main:app --reload
+
+Behaviour:
+
+- IDs are strings, exactly as in the source.
+- Money is a JSON string. Missing values are `null`, never zero.
+- `expected_debit_inr` is the source `total_debit_inr`, a synthetic estimate. It is never recalculated.
+  Actual bank debits are loaded but not exposed yet.
+- `value_date` (bank entry) is never used as `credited_date` (beneficiary credit).
+- Imported history has `changed_at: null` where the source gives only a date.
+- Beneficiary account numbers are never returned.
+- `provider_name` is `null`: the four canonical files do not contain it.
+- Mock payments 1, 2, 3 appear as `source_generation: "mock"`. Priority 3 records cannot be updated.
+- Errors: 404 `NOT_FOUND`; 422 bad or unknown query parameter; 503 `DATA_UNAVAILABLE`
+  (no Priority 3 folder) or `DATA_ERROR` (a file breaks a rule; names file, row and field).
+- `priority3_status` in the list shows whether the data was loaded.
+
+Not included: authentication, payment creation, reconciliation of imported records, Backend A and B.
+
+## Quote API (needs Backend A from PR #3)
+
+`POST /quotes` with `{"invoice_id": "INV-1", "amount": "1000.00", "currency": "USD"}`.
+Backend A's `quote_invoice_routes` does all pricing, conversion and ranking; `providers.json` is the only price source.
+Nothing is saved, and imported Priority 3 figures are never repriced.
+
+| HTTP | Code | When |
+| --- | --- | --- |
+| 200 | | Every provider ranked, cheapest first, with `provider_id` and `provider_name` |
+| 422 | `INVALID_REQUEST`, `UNSUPPORTED_CURRENCY` | Bad request or currency |
+| 503 | `FX_RATE_UNAVAILABLE`, `PRICING_UNAVAILABLE` | A rate or Backend A is not available |
+
+Set `CBIQ_FX_RATES_FILE` to a rate file such as `crossborder-iq-data/12_live_data/fx_latest.json`. There is no default.
+Only rates with the same `as_of` as USD are used. That snapshot has no EUR or AED rate. No maximum rate age is enforced.
+Success and failure examples: `phase4a_contract.md`, section 9, and `/docs` (OpenAPI).
