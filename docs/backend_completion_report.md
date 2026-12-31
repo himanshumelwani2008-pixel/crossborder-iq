@@ -14,8 +14,8 @@ end across two server processes. Architecture and ownership:
 | Check | Result |
 |---|---|
 | Full suite | 1108 passed, 8 skipped (6 need the official Data ZIP; 2 need local data folders) |
-| Same, with the 2 local data folders, before the last fix added one test | 1109 passed, 6 skipped |
-| Fresh clone, new virtual environment, before the last fix | 1107 passed, 8 skipped; server started |
+| Same, with the 2 local data folders | 1110 passed, 6 skipped |
+| Fresh clone, separate virtual environment | 1108 passed, 8 skipped; server start checked before the last fix |
 | End to end, two real servers | passed (part of the suite) |
 | Priority 3 run, 5,000 lines | 4910 matched, 90 review, 0 unmatched; kept after restart |
 | Offline CSV vs HTTP risk result | 16 sampled payments, no difference |
