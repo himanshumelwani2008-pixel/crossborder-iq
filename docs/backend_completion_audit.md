@@ -19,14 +19,14 @@ The 7 failures were C's quote tests against PR #3's newer approval gate.
 ## Gaps and mismatches found
 | Owner | Problem |
 |---|---|
-| A | AED/AUD/CAD approval not reflected; no FX base, convention or freshness checks |
+| A | No FX base, convention or freshness checks. (The original entry also said "AED/AUD/CAD approval not reflected": no such approval exists; see the integration review.) |
 | C | `pricing_not_approved` reported as `FX_RATE_UNAVAILABLE`; USD/JPY not marked unconfirmed |
 | C | no payment creation; reconciliation not saved; prose-only reasons; bank currency ignored |
 | B | could not read C's paged list or mock records; lost `total_debit_inr`; matched banks itself |
 | B | the same payment scored 10 LOW from CSV and 30 MEDIUM through C's API |
 
 ## Blockers outside the code
-Official Data ZIP not available; FX snapshot older than 72 hours; Priority 3 provider
+Official Data ZIP not available; no FX freshness policy established; Priority 3 provider
 equivalence unconfirmed; PR #3 unmerged.
 
 ## Order used

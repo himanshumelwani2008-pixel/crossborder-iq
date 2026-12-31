@@ -1,5 +1,12 @@
 # Backend completion report
 
+> **Corrected by the integration review of 1 January 2027**
+> ([integration_review_2027-01-01.md](integration_review_2027-01-01.md)). AED, AUD and CAD
+> were never Data-approved and are disabled again; USD and JPY are quoted without a demo
+> switch; the 72-hour FX rule was not a Data rule and is removed; payments now use the saved
+> quote. Statements below that contradicted this have been corrected in place; the test
+> numbers in "Results actually run" are from before the review.
+
 Branch `integration/complete-backend` was pushed to GitHub on 1 January 2027 at commit
 `9e472f2828a3efad5eff5a0fa2e6a684a4af81a2`. This report was updated afterwards in a
 documentation-only commit. **No pull request was created and nothing was merged.**
@@ -38,13 +45,15 @@ kept until Data and the Backend C owner confirm otherwise. See `backend_c.md`.
 
 ## Needs approval or confirmation
 - Merge of PR #3 (included in the branch).
-- Data: approval for USD, EUR, JPY, GBP, SGD pricing; a fresh FX file; an AED source;
+- Data: explicit pricing approval for every currency (none has it); confirmation for GBP and
+  SGD; written approval for AED, AUD, CAD; a same-date EUR rate; a freshness policy; an AED source;
   `retrieved_at` or `fetched_at`; Priority 3 provider equivalence.
 - Data and Backend C owner: confirm the tolerance and date window; Backend B owner's review of the changes to B.
 
 ## Limitations
-- The current FX file is stale, so no live quote or new payment succeeds until it is replaced.
-- Without `CBIQ_DEMO_MODE=1` only AUD and CAD can be quoted.
+- No maximum FX age is established, so the 2026-12-28 file is used and quotes show its date.
+- USD and JPY can be quoted (project-supported, not Data-approved); EUR needs a same-date
+  rate; GBP, SGD, AED, AUD and CAD are refused.
 - The duplicate-invoice check in `POST /payments` covers only API-created payments, so an
   invoice already paid in Priority 3 can be recorded again. B flags it afterwards
   (`MULTIPLE_PAYMENTS_FOR_INVOICE`).
