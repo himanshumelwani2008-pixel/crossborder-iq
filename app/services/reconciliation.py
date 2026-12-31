@@ -104,7 +104,12 @@ def name_score(supplier_name, description, reference=None):
     """0 to 100 similarity, or None if either side has no name to compare."""
     ref = normalise_reference(reference)
     wanted = _name_words(supplier_name)
-    found = [w for w in _name_words(description) if w != ref]
+    # Cut the reference out first: "ABC-0042" would otherwise split into words
+    # and its digits would look like part of the supplier's name.
+    text = str(description or "")
+    if reference:
+        text = re.sub(re.escape(str(reference)), " ", text, flags=re.IGNORECASE)
+    found = [w for w in _name_words(text) if w != ref]
     if not wanted or not found:
         return None
     # "Supplier 0057" and "Supplier 0058" look alike but are different firms.

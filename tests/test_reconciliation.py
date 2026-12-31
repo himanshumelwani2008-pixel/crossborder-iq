@@ -233,3 +233,13 @@ def test_endpoint_accepts_nan_without_crashing():
 @pytest.mark.parametrize("body", [{}, {"transactions": "x"}, {"transactions": [{}]}])
 def test_endpoint_rejects_a_malformed_request(body):
     assert client.post("/reconcile", json=body).status_code == 422
+
+
+def test_hyphenated_reference_is_not_part_of_the_supplier_name():
+    from app.services.reconciliation import name_score
+    assert name_score("Invented Supplier 0035",
+                      "OUTWARD REMITTANCE Invented Supplier 0035 UNRELATED-0000086",
+                      "UNRELATED-0000086") == 100
+    assert name_score("Invented Supplier 0035",
+                      "OUTWARD REMITTANCE Invented Supplier 0036 UNRELATED-0000086",
+                      "UNRELATED-0000086") == 0
