@@ -43,6 +43,9 @@ kept until Data and the Backend C owner confirm otherwise. See `backend_c.md`.
 ## Limitations
 - The current FX file is stale, so no live quote or new payment succeeds until it is replaced.
 - Without `CBIQ_DEMO_MODE=1` only AUD and CAD can be quoted.
+- The duplicate-invoice check in `POST /payments` covers only API-created payments, so an
+  invoice already paid in Priority 3 can be recorded again. B flags it afterwards
+  (`MULTIPLE_PAYMENTS_FOR_INVOICE`).
 - No authentication beyond the internal account key. Accounts stored unencrypted.
 - Arrival estimator has no endpoint. Anomaly model was not exercised.
 - Risk assessments and mock statuses are lost on restart. B fetches all payments per assessment.
