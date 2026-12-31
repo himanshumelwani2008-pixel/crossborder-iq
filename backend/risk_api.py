@@ -29,6 +29,7 @@ from backend.risk_service import PaymentNotFound, RiskService
 from backend.risk_sources import (
     HttpPaymentService, InvalidPaymentResponse, PaymentServiceUnavailable,
     load_dataset, load_purpose_codes, payment_from_mapping,
+    HttpReconciliationSource,
 )
 
 
@@ -159,7 +160,8 @@ def create_app(service: Optional[RiskService] = None) -> FastAPI:
         service = RiskService(
             HttpPaymentService(url) if url else payments, reference,
             InMemoryAssessmentRepository(), scorer=HttpAnomalyScorer.from_env(),
-            purpose_codes=codes)
+            purpose_codes=codes,
+            reconciliation=HttpReconciliationSource(url) if url else None)
     app = FastAPI(title="CrossBorder IQ - Risk Assessment (Backend B)")
     app.include_router(build_router(service))
     return app

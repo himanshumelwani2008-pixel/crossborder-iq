@@ -6,6 +6,7 @@ from decimal import Decimal as D
 
 import pytest
 
+from backend.risk_bank import reconcile_locally
 from backend.risk_engine import (
     AssessmentInput, EngineSettings, evaluate, unmatched_bank_lines,
 )
@@ -28,6 +29,22 @@ def invoice(iid="I9", number="N9", amount="1000", day=19, supplier="S1", currenc
     return InvoiceRecord(iid, supplier, number, D(amount), currency, date(2026, 6, day))
 
 
+def reconciled(data: dict) -> dict:
+    """Turn a test's bank lines into Backend C's result, using C's real rules."""
+    lines = data.pop("bank_lines", None)
+    others = data.pop("known_references", None) or ()
+    if lines is None:
+        return data
+    mine = data["payment"]
+    supplier = data.get("supplier")
+    everyone = (mine,) + tuple(
+        replace(mine, payment_id=f"OTHER-{n}", reference=ref, total_debit_inr=None)
+        for n, ref in enumerate(sorted(set(others) - {mine.reference})))
+    names = {supplier.supplier_id: supplier.name} if supplier else {}
+    data["reconciliation"] = reconcile_locally(everyone, tuple(lines), names)[mine.payment_id]
+    return data
+
+
 def base(**changes):
     """A clean payment with enough history for every check."""
     data = AssessmentInput(
@@ -39,7 +56,9 @@ def base(**changes):
         payment_history=tuple(
             payment(f"P{i}", f"I{i}", str(900 + i), i + 1) for i in range(5)),
         documents=DOCS)
-    return replace(data, **changes)
+    fields = {"payment": data.payment, "supplier": data.supplier, **changes}
+    reconciled(fields)
+    return replace(data, **fields)
 
 
 def codes(result):
@@ -155,7 +174,10 @@ def line(lid="L1", amount="83000", reference="REFP9", day=20, **extra):
 
 @pytest.mark.parametrize("lines, status, code", [
     ((line(),), "credited", None),
-    ((line(amount="83200"),), "credited", None),
+    # Backend C's tolerance (the larger of INR 1 or 0.1%) is authoritative;
+    # B's former 0.25% would have accepted the second of these.
+    ((line(amount="83083"),), "credited", None),
+    ((line(amount="83200"),), "credited", "BANK_AMOUNT_MISMATCH"),
     ((line(amount="90000"),), "credited", "BANK_AMOUNT_MISMATCH"),
     ((line(), line("L2")), "credited", "BANK_DUPLICATE_REFERENCE"),
     ((line(currency="USD"),), "credited", "BANK_CURRENCY_MISMATCH"),
@@ -302,7 +324,8 @@ def test_single_unclaimed_line_with_wrong_reference_is_flagged():
     ((line(reference="UNRELATED-1"), line("L2", reference="UNRELATED-2")),
      frozenset({"REFP9"}), "BANK_POSSIBLE_MATCH"),
     ((line(reference="REFOTHER"),), frozenset({"REFP9", "REFOTHER"}), "BANK_UNMATCHED"),
-    ((line(reference="UNRELATED-1"),), None, "BANK_POSSIBLE_MATCH"),
+    # C always reconciles against every payment, so this reference is on none.
+    ((line(reference="UNRELATED-1"),), None, "BANK_REFERENCE_MISMATCH"),
 ])
 def test_ambiguous_or_claimed_lines_are_not_called_mismatches(lines, known, code):
     assert codes(mismatch(lines, known)) == {code}

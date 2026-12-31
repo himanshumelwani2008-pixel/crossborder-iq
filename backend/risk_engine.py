@@ -23,8 +23,9 @@ from backend.risk_models import (
     CheckResult, CheckStatus, InvoiceRecord, Recommendation, RiskLevel,
     RiskSettings, ScoringSettings, Severity,
 )
+from backend.risk_bank import Reconciliation
 from backend.risk_reconciliation import (
-    BankIndex, amount_close, name_in_description, reference_key,
+    reference_key,
 )
 from backend.risk_records import BankLine, PaymentData, SupplierData
 from backend.risk_rules import (
@@ -146,17 +147,16 @@ class AssessmentInput:
     invoice_history: Optional[tuple[InvoiceRecord, ...]] = None
     payment_history: Optional[tuple[PaymentData, ...]] = None
     documents: Optional[tuple[str, ...]] = None
-    bank_lines: Optional[tuple[BankLine, ...]] = None
+    #: Backend C's conclusion for this payment. None = not reconciled.
+    reconciliation: Optional[Reconciliation] = None
+    reconciliation_note: Optional[str] = None
     other_supplier_accounts: tuple[str, ...] = ()
     paid_countries: Optional[tuple[str, ...]] = None
     anomaly_flag: Optional[bool] = None
     anomaly_note: Optional[str] = None
     data_warnings: tuple[str, ...] = ()
-    #: References of ALL known payments, used to tell which bank lines are unclaimed.
-    known_references: Optional[frozenset[str]] = None
     #: Date of this assessment. None = before payment: no settlement check.
     as_of: Optional[date] = None
-    bank_index: Optional[BankIndex] = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -374,58 +374,53 @@ def _check_supplier(data: AssessmentInput, c: _Collector) -> None:
 
 
 def _check_bank(data: AssessmentInput, c: _Collector) -> None:
-    payment, settings = data.payment, c.settings
-    if data.bank_lines is None:
-        c.warnings.append("Bank statement not supplied; no reconciliation signals.")
+    """Turn Backend C's structured result into factors. No matching happens here."""
+    payment, rec = data.payment, data.reconciliation
+    if rec is None:
+        c.warnings.append(data.reconciliation_note
+                          or "Not reconciled; no bank signals were checked.")
         return
-    me = f"payment:{payment.payment_id}"
-    index = data.bank_index or BankIndex(data.bank_lines, data.known_references or ())
-    ref = reference_key(payment.reference)
-    matches = index.by_reference.get(ref, []) if ref else []
+    if rec.confirmed:
+        return
+    me, run = f"payment:{payment.payment_id}", f"reconciliation_run:{rec.run_id}"
 
-    if len(matches) > 1:
-        c.add("BANK_DUPLICATE_REFERENCE", "Several bank lines carry this payment reference.",
-              "Check whether the money left more than once.",
-              me, *(f"bank_line:{l.line_id}" for l in matches))
-    for line in matches:
-        where = f"bank_line:{line.line_id}"
-        if line.currency != "INR":
-            c.add("BANK_CURRENCY_MISMATCH", f"Bank line is in {line.currency}, expected INR.",
-                  "Check the statement line.", me, where)
-        elif payment.total_debit_inr is None:
-            c.warnings.append("Bank amount not checked: payment has no total_debit_inr.")
-        elif not amount_close(line.debit_inr, payment.total_debit_inr,
-                              settings.bank_amount_tolerance):
+    def refs(item):
+        line = item.get("bank_line_id")
+        return (me, run, f"bank_line:{line}") if line else (me, run)
+
+    for item in rec.candidates:
+        codes = {p["code"] for p in item["problems"]}
+        if "REFERENCE_DUPLICATE" in codes:
+            c.add("BANK_DUPLICATE_REFERENCE",
+                  "Reconciliation found this payment reference used more than once.",
+                  "Check whether the money left more than once.", *refs(item))
+        elif "CURRENCY_NOT_INR" in codes:
+            c.add("BANK_CURRENCY_MISMATCH", "A bank line with this reference is not in INR.",
+                  "Check the statement line.", *refs(item))
+        elif item["method"] == "reference_conflict" and "AMOUNT_MISMATCH" in codes:
             c.add("BANK_AMOUNT_MISMATCH",
-                  f"Bank debit INR {line.debit_inr} differs from expected INR "
-                  f"{payment.total_debit_inr}.", "Reconcile the difference.", me, where)
-    if matches:
+                  f"Bank debit differs from the estimated outlay by INR "
+                  f"{item.get('amount_difference_inr')}.", "Reconcile the difference.", *refs(item))
+        elif item["method"] == "suggestion" and "REFERENCE_NOT_ON_PAYMENT" in codes:
+            c.add("BANK_REFERENCE_MISMATCH",
+                  "A bank debit fits this payment but carries a reference on no payment.",
+                  "Confirm with the bank which payment this debit is.", *refs(item))
+        elif item["method"] in ("suggestion", "ambiguous"):
+            c.add("BANK_POSSIBLE_MATCH", "A bank line may belong to this payment.",
+                  "A person should confirm the match.", *refs(item))
+        else:
+            c.warnings.append("Reconciliation needs review: " + ", ".join(sorted(codes)) + ".")
+    if rec.candidates:
         return
-    possible = index.candidates(payment, settings.bank_amount_tolerance,
-                                settings.bank_date_tolerance_days)
-    if len(possible) > 1 and data.supplier is not None:
-        named = [l for l in possible if name_in_description(data.supplier.name, l.description)]
-        possible = named or possible
-    wrong_reference = (
-        len(possible) == 1 and reference_key(possible[0].reference)
-        and data.known_references is not None)
-    if wrong_reference:
-        c.add("BANK_REFERENCE_MISMATCH",
-              f"A bank debit matches the amount and date but carries the reference "
-              f"'{possible[0].reference}', not the payment's.",
-              "Confirm with the bank which payment this debit is.",
-              me, f"bank_line:{possible[0].line_id}")
-    elif possible:
-        c.add("BANK_POSSIBLE_MATCH", "No reference match; amount and date suggest a line.",
-              "A person should confirm the match.",
-              me, *(f"bank_line:{l.line_id}" for l in possible))
-    elif (payment.sent_at is None or not data.bank_lines or not (
-            index.first <= payment.sent_at.date() <= index.last)):
+    if not rec.unmatched:
+        c.warnings.append("No bank debit is expected for this payment yet.")
+    elif (payment.sent_at is None or rec.statement_from is None or rec.statement_to is None
+          or not rec.statement_from <= payment.sent_at.date() <= rec.statement_to):
         c.warnings.append("The bank statement does not cover this payment's date.")
     elif (payment.status or "").casefold() in _SETTLED_STATUSES:
         c.add("BANK_UNMATCHED", "Marked settled but no bank line was found. "
               "This may be missing data, not wrongdoing.",
-              "Check the statement covers this date.", me)
+              "Check the statement covers this date.", me, run)
     else:
         c.warnings.append("No bank line yet; the payment may not have been debited.")
 

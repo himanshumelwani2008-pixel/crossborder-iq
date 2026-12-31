@@ -17,9 +17,9 @@ from typing import Optional
 from backend.risk_anomaly import AnomalyUnavailable, HttpAnomalyScorer, build_features
 from backend.risk_engine import ENGINE_VERSION, AssessmentInput, EngineSettings, evaluate
 from backend.risk_history import AssessmentRecord, AssessmentRepository
-from backend.risk_reconciliation import BankIndex
+from backend.risk_bank import Reconciliation, reconcile_locally
 from backend.risk_records import PaymentData
-from backend.risk_sources import PaymentService, PaymentServiceError, ReferenceData
+from backend.risk_sources import InMemoryPaymentService, ReconciliationSource, PaymentService, PaymentServiceError, ReferenceData
 
 
 class PaymentNotFound(LookupError):
@@ -64,12 +64,16 @@ class RiskService:
         purpose_codes: Optional[dict[str, str]] = None,
         clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
         new_id: Callable[[], str] = lambda: str(uuid.uuid4()),
+        reconciliation: Optional[ReconciliationSource] = None,
     ) -> None:
+        #: Without a source, only an in-memory (offline CSV) dataset is
+        #: reconciled here, using Backend C's rules.
+        self.reconciliation = reconciliation
         self.payments, self.reference, self.repository = payments, reference, repository
         self.settings, self.scorer = settings, scorer
         self.purpose_codes = purpose_codes or {}
         self.clock, self.new_id = clock, new_id
-        self._bank_cache: Optional[tuple[object, object, BankIndex]] = None
+        self._local: Optional[tuple[object, object, dict[str, Reconciliation]]] = None
 
     def assess(self, payment_id: str, documents: Optional[Collection[str]] = None,
                stage: str = "monitoring") -> AssessmentRecord:
@@ -104,7 +108,8 @@ class RiskService:
             "documents": data.documents,
             "invoice_history_count": None if data.invoice_history is None else len(data.invoice_history),
             "payment_history_count": None if data.payment_history is None else len(data.payment_history),
-            "bank_line_count": None if data.bank_lines is None else len(data.bank_lines),
+            "reconciliation_run_id":
+                None if data.reconciliation is None else data.reconciliation.run_id,
             "anomaly_flag": data.anomaly_flag,
             "stage": stage,
             "as_of": data.as_of,
@@ -133,6 +138,24 @@ class RiskService:
         self.repository.add(record)
         return record
 
+    def _reconciliation(
+        self, payment_id: str, everything: Optional[tuple[PaymentData, ...]]
+    ) -> tuple[Optional[Reconciliation], Optional[str]]:
+        if self.reconciliation is not None:
+            try:
+                return self.reconciliation.get(payment_id), None
+            except PaymentServiceError as error:
+                return None, f"Reconciliation unavailable: {error}"
+        lines = self.reference.list_bank_lines()
+        if (lines is None or everything is None
+                or not isinstance(self.payments, InMemoryPaymentService)):
+            return None, "Not reconciled; no bank signals were checked."
+        if (self._local is None or self._local[0] is not lines
+                or self._local[1] != everything):
+            names = {s.supplier_id: s.name for s in self.reference.list_suppliers()}
+            self._local = (lines, everything, reconcile_locally(everything, lines, names))
+        return self._local[2].get(payment_id), None
+
     def _gather(self, payment: PaymentData, documents: Optional[Collection[str]],
                 stage: str) -> AssessmentInput:
         if documents is not None and isinstance(documents, (str, bytes)):
@@ -142,14 +165,14 @@ class RiskService:
         supplier = self.reference.get_supplier(payment.supplier_id)
 
         history: Optional[tuple[PaymentData, ...]]
-        references: Optional[frozenset[str]] = None
+        everything: Optional[tuple[PaymentData, ...]] = None
         try:
             everything = self.payments.list_payments()
         except PaymentServiceError as error:
             history = None
             warnings.append(f"Payment history unavailable: {error}")
         else:
-            references = frozenset(p.reference for p in everything if p.reference)
+            warnings.extend(getattr(self.payments, "skipped", ()))
             history = tuple(
                 p for p in everything
                 if p.payment_id != payment.payment_id and (
@@ -187,25 +210,20 @@ class RiskService:
                 except AnomalyUnavailable as error:
                     note = f"Anomaly model unavailable: {error}"
 
-        bank = self.reference.list_bank_lines() if stage == "monitoring" else None
-        index = None
-        if bank is not None and references is not None:
-            if (self._bank_cache is None or self._bank_cache[0] is not bank
-                    or self._bank_cache[1] != references):
-                self._bank_cache = (bank, references, BankIndex(bank, references))
-            index = self._bank_cache[2]
+        record, record_note = None, None
+        if stage == "monitoring":
+            record, record_note = self._reconciliation(payment.payment_id, everything)
 
         return AssessmentInput(
-            known_references=references,
             as_of=self.clock().date() if stage == "monitoring" else None,
-            bank_index=index,
             payment=payment,
             invoice=invoice,
             supplier=supplier,
             invoice_history=invoice_history,
             payment_history=history,
             documents=None if documents is None else tuple(documents),
-            bank_lines=bank,
+            reconciliation=record,
+            reconciliation_note=record_note,
             other_supplier_accounts=tuple(
                 s.bank_account for s in self.reference.list_suppliers()
                 if s.supplier_id != payment.supplier_id and s.bank_account),

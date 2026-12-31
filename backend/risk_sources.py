@@ -3,23 +3,25 @@
 ``PaymentService`` is Backend C's side. ``ReferenceData`` covers suppliers,
 invoices and bank lines, which have no agreed owner yet. Both are read-only.
 
-The HTTP paths used by ``HttpPaymentService`` are PROPOSALS. Backend C has
-not agreed them and no such endpoints are known to exist.
+``HttpPaymentService`` and ``HttpReconciliationSource`` call Backend C
+(see docs/backend_b_integration.md).
 """
 
 from __future__ import annotations
 
 import csv
 import json
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Optional, Protocol
 
+from backend.risk_bank import Reconciliation, from_view
 from backend.risk_models import InvoiceRecord
 from backend.risk_records import BankLine, PaymentData, SupplierData
 
@@ -48,6 +50,14 @@ class ReferenceData(Protocol):
     def list_invoices(self) -> tuple[InvoiceRecord, ...]: ...
     def list_bank_lines(self) -> Optional[tuple[BankLine, ...]]: ...
     def warnings(self) -> tuple[str, ...]: ...
+
+
+class ReconciliationSource(Protocol):
+    def get(self, payment_id: str) -> Optional[Reconciliation]:
+        """None when the payment has not been reconciled."""
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class InMemoryPaymentService:
@@ -105,6 +115,12 @@ _DECIMALS = ("total_debit_inr", "mid_market_rate", "fx_markup_cost_inr",
              "fees_incl_gst_inr", "total_cost_inr")
 
 
+def _instant(value: str) -> datetime:
+    """A time without a zone is the Data team's sent_at_ist, so it is IST."""
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=IST)
+
+
 def payment_from_mapping(row: Mapping[str, Any]) -> PaymentData:
     """Build PaymentData from text or JSON fields. Raises ValueError."""
     def text(name: str) -> Optional[str]:
@@ -134,7 +150,7 @@ def payment_from_mapping(row: Mapping[str, Any]) -> PaymentData:
         supplier_id=text("supplier_id"), amount=number("amount"),
         currency=text("currency"), reference=text("reference"),
         beneficiary_account=text("beneficiary_account"),
-        sent_at=datetime.fromisoformat(sent) if sent else None,
+        sent_at=_instant(sent) if sent else None,
         status=text("status"), provider_id=text("provider_id"),
         **{name: number(name) for name in _DECIMALS},
     )
@@ -212,20 +228,23 @@ Fetch = Callable[[str, float], tuple[int, bytes]]
 
 
 def _fetch(url: str, timeout: float) -> tuple[int, bytes]:
+    key = os.getenv("CBIQ_INTERNAL_API_KEY")  # lets C include the beneficiary account
+    request = urllib.request.Request(url, headers={"X-Internal-Key": key} if key else {})
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.status, response.read(5_000_000)
     except urllib.error.HTTPError as error:
         return error.code, b""
 
 
 class HttpPaymentService:
-    """PROPOSED: GET {base}/payments/{payment_id} and GET {base}/payments."""
+    """GET {base}/payments/{payment_id} and the paged GET {base}/payments."""
 
     def __init__(self, base_url: str, timeout: float = 5.0, fetch: Fetch = _fetch) -> None:
         if urllib.parse.urlparse(base_url).scheme not in ("http", "https"):
             raise ValueError("The Backend C URL must start with http:// or https://.")
         self._base, self._timeout, self._fetch = base_url.rstrip("/"), timeout, fetch
+        self.skipped: tuple[str, ...] = ()
 
     def _get(self, path: str) -> Optional[Any]:
         try:
@@ -259,7 +278,45 @@ class HttpPaymentService:
         return payment
 
     def list_payments(self) -> tuple[PaymentData, ...]:
-        rows = self._get("/payments")
-        if not isinstance(rows, list):
-            raise InvalidPaymentResponse("Backend C payment list must be a JSON array.")
-        return tuple(self._parse(row) for row in rows)
+        """Every assessable payment. Records without the identifiers risk
+        needs (C's legacy mocks) are left out and reported in ``skipped``."""
+        rows: list[Any] = []
+        while True:
+            page = self._get(f"/payments?limit=200&offset={len(rows)}")
+            if not isinstance(page, dict) or not isinstance(page.get("items"), list):
+                raise InvalidPaymentResponse("Backend C payment list must be a page object.")
+            rows.extend(page["items"])
+            total = page.get("total")
+            if not isinstance(total, int):
+                raise InvalidPaymentResponse("Backend C payment page has no total.")
+            if len(rows) >= total or not page["items"]:
+                break
+        usable = [row for row in rows if not self._lacks_identity(row)]
+        missing = len(rows) - len(usable)
+        self.skipped = (
+            (f"{missing} payment(s) without invoice, supplier, amount or currency "
+             "were left out of history.",) if missing else ())
+        return tuple(self._parse(row) for row in usable)
+
+    @staticmethod
+    def _lacks_identity(row: Any) -> bool:
+        return isinstance(row, dict) and any(
+            row.get(name) is None for name in ("invoice_id", "supplier_id", "amount", "currency"))
+
+
+class HttpReconciliationSource:
+    """GET {base}/payments/{payment_id}/reconciliation."""
+
+    def __init__(self, base_url: str, timeout: float = 5.0, fetch: Fetch = _fetch) -> None:
+        self._http = HttpPaymentService(base_url, timeout, fetch)
+
+    def get(self, payment_id: str) -> Optional[Reconciliation]:
+        path = "/payments/" + urllib.parse.quote(payment_id, safe="") + "/reconciliation"
+        body = self._http._get(path)
+        if body is None:
+            return None
+        try:
+            view = body["reconciliation"]
+            return None if view is None else from_view(view)
+        except (KeyError, TypeError, ValueError):
+            raise InvalidPaymentResponse("Invalid reconciliation from Backend C.") from None
