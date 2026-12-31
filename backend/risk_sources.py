@@ -19,7 +19,7 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Optional, Protocol
+from typing import Any, Optional, Protocol, cast
 
 from backend.risk_bank import Reconciliation, from_view
 from backend.risk_models import InvoiceRecord
@@ -146,9 +146,10 @@ def payment_from_mapping(row: Mapping[str, Any]) -> PaymentData:
     credited = text("credited_date")
     return PaymentData(
         credited_date=date.fromisoformat(credited) if credited else None,
-        payment_id=text("payment_id"), invoice_id=text("invoice_id"),
-        supplier_id=text("supplier_id"), amount=number("amount"),
-        currency=text("currency"), reference=text("reference"),
+        # PaymentData rejects a missing required value with ValueError.
+        payment_id=cast(str, text("payment_id")), invoice_id=cast(str, text("invoice_id")),
+        supplier_id=cast(str, text("supplier_id")), amount=cast(Decimal, number("amount")),
+        currency=cast(str, text("currency")), reference=text("reference"),
         beneficiary_account=text("beneficiary_account"),
         sent_at=_instant(sent) if sent else None,
         status=text("status"), provider_id=text("provider_id"),

@@ -36,6 +36,17 @@ lines are never compared. Each result has `problems: [{code, message, field}]`.
 "Latest" means the newest run that included the payment, even if its statement covered a
 different period; earlier runs stay retrievable by ID. Compare `statement_from`/`statement_to`.
 
+## Where the tolerance comes from
+The only written rule found is the Data team's `scripts/run_priority4_reconciliation.py`:
+the larger of INR 1 or 0.1%, which C uses. No written Data or team approval of C's rules was
+found, so they stay provisional. Known differences:
+
+* The demo set (07) answer key labels reference matches with gaps up to 0.198% as matched
+  (33 of 64 exceed 0.1%) and no-reference lines within 2% as matched. C sends the former to
+  review. Priority 3 bank amounts are generated within 0.1%.
+* 0.25% (B's former value) appears in no Data file.
+* The Data script allows 7 days around `credited_date`; C allows 0 to 5 days after initiation.
+
 ## Security limits
 There is no user authentication or authorisation. The internal key only gates beneficiary
 accounts. Anyone who can reach the port can create payments and change statuses, so run it

@@ -351,12 +351,13 @@ def _check_supplier(data: AssessmentInput, c: _Collector) -> None:
         c.add("NEW_COUNTRY", f"First payment to country {supplier.country}.",
               "Confirm the supplier's country and account.", ref)
 
-    if not (payment.beneficiary_account or "").strip():
+    account = payment.beneficiary_account or ""
+    if not account.strip():
         c.skip("beneficiary", "the payment has no beneficiary account.")
         return
-    current = _account_key(payment.beneficiary_account)
+    current = _account_key(account)
     verified = supplier.bank_account if supplier else None
-    result = check_beneficiary_change(payment.beneficiary_account, verified or None)
+    result = check_beneficiary_change(account, verified or None)
     if result.status == CheckStatus.FLAGGED:
         c.take(result, "beneficiary", "BENEFICIARY_CHANGED", ref, f"payment:{payment.payment_id}")
     paid_before = {_account_key(p.beneficiary_account) for p in mine

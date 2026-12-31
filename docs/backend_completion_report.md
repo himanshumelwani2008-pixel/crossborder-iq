@@ -18,8 +18,8 @@ end across two server processes. Architecture and ownership:
 | Fresh clone, separate virtual environment | 1108 passed, 8 skipped; server start checked before the last fix |
 | End to end, two real servers | passed (part of the suite) |
 | Priority 3 run, 5,000 lines | 4910 matched, 90 review, 0 unmatched; kept after restart |
-| Offline CSV vs HTTP risk result | 16 sampled payments, no difference |
-| `mypy app backend` (not strict) | 13 errors, all in Backend B code; its original ZIP has 15 |
+| Offline CSV vs HTTP risk result | 196 payments (all 90 in review plus random ones), no difference |
+| `mypy app backend` (not strict) | 7 errors, all in `risk_anomaly.py` (optional scorer), guarded at runtime; B's original ZIP has 15 |
 | Lint | none configured |
 
 ## Synthetic evaluation of risk rules (`risk_evaluate`, monitoring stage)
@@ -30,15 +30,15 @@ end across two server processes. Architecture and ownership:
 
 The evaluation script's `bank_matching` section still scores the old offline matcher.
 
-**Open decision.** The demo answer key marks 33 lines with gaps of 0.10% to 0.20% as correct
-matches; C's tolerance is 0.1%. A trial run at 0.25% restored the demo to 0.933 / 1 false alarm
-and left Priority 3 unchanged. The tolerance was not changed.
+**Known limitation: tolerance.** The demo answer key marks 33 lines with gaps of 0.10% to 0.20%
+as correct matches, which C flags. The Data team's own script uses 0.1%, as C does, so the rule is
+kept until Data and the Backend C owner confirm otherwise. See `backend_c.md`.
 
 ## Needs approval or confirmation
 - Push of this branch; merge of PR #3 (included in the branch).
 - Data: approval for USD, EUR, JPY, GBP, SGD pricing; a fresh FX file; an AED source;
   `retrieved_at` or `fetched_at`; Priority 3 provider equivalence.
-- Team: the tolerance above; Backend B owner's review of the changes to B.
+- Data and Backend C owner: confirm the tolerance and date window; Backend B owner's review of the changes to B.
 
 ## Limitations
 - The current FX file is stale, so no live quote or new payment succeeds until it is replaced.

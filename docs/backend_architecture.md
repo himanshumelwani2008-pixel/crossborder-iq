@@ -68,6 +68,15 @@ git fetch origin upload/crossborder-iq-2026-12-29
 git restore --source=FETCH_HEAD --worktree -- crossborder-iq-data/12_live_data crossborder-iq-data/10_priority3_synthetic_data
 ```
 
+A stale or invalid FX file blocks only new pricing:
+
+| Operation | With a stale FX file |
+|---|---|
+| `POST /quotes` and `POST /payments` for otherwise quotable currencies | 503 `FX_RATE_STALE` |
+| Listing and reading payments, status history and changes | works |
+| `/reconcile`, reconciliation runs and results | works |
+| Risk assessment of existing payments | works |
+
 The FX snapshot on that branch was observed on 2026-12-28, so it is past the 72-hour
 limit: quotes answer `FX_RATE_STALE` until the Data team supplies a newer file.
 Python 3.11+. Dependencies are in `requirements.txt` and `requirements-dev.txt`.
