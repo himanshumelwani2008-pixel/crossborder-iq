@@ -89,7 +89,10 @@ def test_refused_creation_stores_nothing(changes, status, code):
 
 
 def test_client_cannot_supply_amounts_of_money():
-    assert create(total_debit_inr="1.00").status_code == 422
+    response = create(total_debit_inr="987654.32")
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INVALID_REQUEST"
+    assert "987654" not in response.text
 
 
 def test_duplicate_active_invoice_until_it_fails():

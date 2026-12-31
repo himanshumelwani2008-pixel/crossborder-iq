@@ -6,10 +6,11 @@ import sqlite3
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Any
 
 from app import db
 from app.loaders.priority3 import IST
-from app.schemas.canonical import Payment
+from app.schemas.canonical import HistoryEntry, Payment
 from app.schemas.payment import PaymentCreate
 from app.schemas.quotes import QuoteRequest
 from app.services import quotes
@@ -58,8 +59,8 @@ def create(request: PaymentCreate) -> Payment:
         expected_debit_source="quote_synthetic_estimate",
         status=PaymentStatus.CREATED, sent_at=None, processing_start_date=None,
         credited_date=None, is_mock=True, pricing_approval=priced.pricing_approval,
-        history=[{"status": PaymentStatus.CREATED, "changed_at": now,
-                  "changed_on": now.astimezone(IST).date()}],
+        history=[HistoryEntry(status=PaymentStatus.CREATED, changed_at=now,
+                              changed_on=now.astimezone(IST).date())],
     )
     try:
         with db.connect(write=True) as connection:
@@ -105,7 +106,7 @@ def update_status(payment_id: str, new_status: PaymentStatus, reason: str | None
         if row is None:
             return None
         payment = _load(row[0])
-        working = {"status": payment.status,
+        working: dict[str, Any] = {"status": payment.status,
                    "history": [entry.model_dump() for entry in payment.history]}
         change_status(working, new_status, reason)  # raises and rolls back if refused
         event = working["history"][-1]

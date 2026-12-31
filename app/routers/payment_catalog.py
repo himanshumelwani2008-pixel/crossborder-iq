@@ -26,7 +26,9 @@ InternalKey = Annotated[str | None, Header(alias="X-Internal-Key")]
 
 def _authorised(key: str | None) -> bool:
     expected = os.getenv(KEY_ENV_VAR)
-    return bool(expected and key) and hmac.compare_digest(key.encode(), expected.encode())
+    if not expected or not key:
+        return False
+    return hmac.compare_digest(key.encode(), expected.encode())
 
 
 def _with_account(payment: Any) -> dict[str, Any]:

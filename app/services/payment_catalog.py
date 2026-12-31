@@ -1,5 +1,7 @@
 """One view over the mock, API-created and Priority 3 payments."""
 
+from typing import Any
+
 from app.loaders import priority3
 from app.mocks.payment_details import PAYMENT_DETAILS
 from app.schemas.canonical import HistoryEntry, Payment, PaymentQuery
@@ -9,7 +11,7 @@ from app.services import payment_repository, payment_store
 def _mock_payment(number) -> Payment:
     """Show a TEMPORARY mock payment, with its live status, in the canonical shape."""
     stored = payment_store.get_payment(number)
-    details = PAYMENT_DETAILS[number]
+    details: dict[str, Any] = PAYMENT_DETAILS[number]
     history = [
         HistoryEntry(
             status=event["status"], changed_at=event["changed_at"],

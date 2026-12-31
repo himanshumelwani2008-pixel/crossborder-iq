@@ -87,7 +87,7 @@ def quote(request: QuoteRequest) -> QuoteResponse:
             "as_of": snapshot.as_of.isoformat(), "retrieved_at": snapshot.retrieved_at,
             "stale_after": snapshot.stale_after.isoformat(), "source": snapshot.source,
             "rate_type": snapshot.rate_type}),
-        pricing_approval=approval,
+        pricing_approval=approval,  # type: ignore[arg-type]  # not_approved refused above
         confirmed=approval == provider_configs.APPROVED_SYNTHETIC,
         gst_rate_on_fees=pricing.tax_rate,
         quotes=[

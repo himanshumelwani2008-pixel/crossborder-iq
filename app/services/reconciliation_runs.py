@@ -9,6 +9,7 @@ from typing import Any
 
 from app import db
 from app.loaders import priority3
+from app.schemas.canonical import Payment
 from app.services import payment_repository
 from app.services.payment_records import current_records
 from app.services.reconciliation import (
@@ -23,7 +24,7 @@ class SourceUnavailable(Exception):
     """The requested payment source is not set up."""
 
 
-def _record(payment) -> PaymentRecord:
+def _record(payment: Payment) -> PaymentRecord:
     initiated = next(
         (e.changed_on for e in payment.history if e.status.value == "INITIATED"), None)
     return PaymentRecord(
@@ -78,7 +79,8 @@ def get(run_id: str) -> dict[str, Any] | None:
     with db.connect() as connection:
         row = connection.execute(
             "SELECT body FROM reconciliation_runs WHERE run_id = ?", (run_id,)).fetchone()
-    return json.loads(row[0]) if row else None
+    found: dict[str, Any] | None = json.loads(row[0]) if row else None
+    return found
 
 
 def latest_for(payment_id: str) -> dict[str, Any] | None:
