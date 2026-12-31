@@ -32,15 +32,23 @@ from backend.cost_engine import calculate_payment_cost, compare_routes
 from backend.cost_models import CostComparison, CostQuote, Invoice, ProviderConfig
 from backend.provider_configs import (
     DEFAULT_PROVIDERS_PATH,
+    PENDING_DATA_CONFIRMATION,
+    PENDING_DATA_CONFIRMATION_CURRENCIES,
+    PENDING_WRITTEN_APPROVAL,
+    PENDING_WRITTEN_APPROVAL_CURRENCIES,
     PRICING_ENABLED_CURRENCIES,
+    PROJECT_SUPPORTED_UNCONFIRMED,
     SUPPORTED_CURRENCIES,
+    UNSUPPORTED,
     CanonicalPricing,
     CanonicalProvider,
     convert_usd_fee,
     get_canonical_provider,
     get_provider_configs,
     load_canonical_pricing,
+    pricing_approval,
 )
+import backend.provider_configs as provider_configs_module
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CANONICAL_PATH = REPO_ROOT / "crossborder-iq-data" / "07_synthetic_demo_data" / "providers.json"
@@ -53,10 +61,10 @@ CURRENCIES = ("USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD")
 NON_USD = CURRENCIES[1:]
 #: Currencies whose provider pricing get_provider_configs produces (a
 #: project decision; no currency has explicit Data-team pricing approval).
-ENABLED = ("USD", "EUR", "JPY", "AED", "AUD", "CAD")
+ENABLED = ("USD", "EUR", "JPY")
 #: Supported by the conversion, but pricing disabled until explicit written
 #: Data-team confirmation: get_provider_configs refuses them.
-DISABLED = ("GBP", "SGD")
+DISABLED = ("GBP", "SGD", "AED", "AUD", "CAD")
 #: Invoice amount per currency: 1,000 units, or ¥150,000 for JPY.
 AMOUNTS = {c: Decimal("1000") for c in CURRENCIES} | {"JPY": Decimal("150000")}
 #: Illustrative rates, INR per 1 unit of each currency. Test fixtures only.
@@ -697,6 +705,32 @@ class TestPricingEnabled:
     def test_enabled_set(self) -> None:
         assert PRICING_ENABLED_CURRENCIES == ENABLED
         assert set(SUPPORTED_CURRENCIES) - set(PRICING_ENABLED_CURRENCIES) == set(DISABLED)
+
+    def test_disabled_groups(self) -> None:
+        """GBP/SGD await Data confirmation; AED/AUD/CAD await written approval."""
+        assert PENDING_DATA_CONFIRMATION_CURRENCIES == ("GBP", "SGD")
+        assert PENDING_WRITTEN_APPROVAL_CURRENCIES == ("AED", "AUD", "CAD")
+        groups = (PRICING_ENABLED_CURRENCIES, PENDING_DATA_CONFIRMATION_CURRENCIES,
+                  PENDING_WRITTEN_APPROVAL_CURRENCIES)
+        assert sorted(c for g in groups for c in g) == sorted(SUPPORTED_CURRENCIES)
+
+    def test_pricing_approval_statuses(self) -> None:
+        expected = {"USD": PROJECT_SUPPORTED_UNCONFIRMED, "EUR": PROJECT_SUPPORTED_UNCONFIRMED,
+                    "JPY": PROJECT_SUPPORTED_UNCONFIRMED, "GBP": PENDING_DATA_CONFIRMATION,
+                    "SGD": PENDING_DATA_CONFIRMATION, "AED": PENDING_WRITTEN_APPROVAL,
+                    "AUD": PENDING_WRITTEN_APPROVAL, "CAD": PENDING_WRITTEN_APPROVAL}
+        assert {c: pricing_approval(c) for c in SUPPORTED_CURRENCIES} == expected
+        for code in ("CNY", "INR", "usd", ""):
+            assert pricing_approval(code) == UNSUPPORTED
+
+    def test_no_status_means_approved(self) -> None:
+        """No currency has explicit Data-team approval, so no value can say so."""
+        values = {pricing_approval(c) for c in SUPPORTED_CURRENCIES + ("CNY",)}
+        assert not any(v.startswith("approved") or "data_approved" in v for v in values)
+        public = set(provider_configs_module.__all__)
+        assert not public & {"DATA_APPROVED_CURRENCIES", "APPROVED_SYNTHETIC", "UNCONFIRMED_CURRENCIES",
+                             "UNCONFIRMED", "NOT_APPROVED"}
+        assert not hasattr(provider_configs_module, "APPROVED_SYNTHETIC")
 
     @pytest.mark.parametrize("currency", DISABLED)
     def test_disabled_currency_refused_with_explicit_error(self, currency: str) -> None:

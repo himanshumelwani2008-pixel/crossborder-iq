@@ -49,6 +49,7 @@ from backend.provider_configs import (
     CanonicalPricing,
     get_provider_configs,
     load_canonical_pricing,
+    pricing_approval,
     pricing_not_approved_message,
 )
 
@@ -106,6 +107,9 @@ class RouteQuotes:
             ``"pricing_not_approved"``, ``"missing_rate"`` or
             ``"invalid_rate"`` when unavailable, otherwise None.
         message: Plain explanation when unavailable, otherwise None.
+        pricing_approval: Backend A's ``pricing_approval(currency)`` status,
+            set on every result. Never an approval: for an available result
+            it is ``"project_supported_unconfirmed"``.
     """
 
     invoice_id: str
@@ -116,6 +120,7 @@ class RouteQuotes:
     most_expensive_provider_id: Optional[str] = None
     unavailable_reason: Optional[str] = None
     message: Optional[str] = None
+    pricing_approval: Optional[str] = None
 
     def to_dict(self) -> dict[str, object]:
         """Return a JSON-safe dict for an API response.
@@ -136,6 +141,7 @@ class RouteQuotes:
             "invoice_id": self.invoice_id,
             "invoice_currency": self.invoice_currency,
             "status": self.status,
+            "pricing_approval": self.pricing_approval,
             "unavailable_reason": self.unavailable_reason,
             "message": self.message,
             "cheapest_provider_id": self.cheapest_provider_id,
@@ -258,6 +264,7 @@ def quote_invoice_routes(
             status=UNAVAILABLE,
             unavailable_reason=reason,
             message=message,
+            pricing_approval=pricing_approval(currency),
         )
 
     if currency not in SUPPORTED_CURRENCIES:
@@ -290,4 +297,5 @@ def quote_invoice_routes(
         quotes=quotes,
         cheapest_provider_id=quotes[0].provider_id,
         most_expensive_provider_id=quotes[-1].provider_id,
+        pricing_approval=pricing_approval(currency),
     )

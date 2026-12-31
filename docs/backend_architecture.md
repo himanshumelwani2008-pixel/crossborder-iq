@@ -47,7 +47,8 @@ PowerShell uses `$env:CBIQ_DATA_DIR = "..."`. API pages: `/docs` on each port.
 | Variable | Used by | Default | Meaning |
 |---|---|---|---|
 | `CBIQ_FX_RATES_FILE` | C | `crossborder-iq-data/12_live_data/fx_latest.json` | FX snapshot |
-| `CBIQ_DEMO_MODE` | C | off | `1` also quotes unconfirmed pricing (USD, EUR, JPY), labelled `confirmed: false` |
+| `CBIQ_FX_MAX_AGE_HOURS` | C | unset | Optional FX age limit in whole hours. Unset: no age check, because no freshness policy is established. No default |
+| `CBIQ_QUOTE_TTL_SECONDS` | C | `900` | How long a saved quote can be used for `POST /payments`. Prototype placeholder, not a confirmed rule |
 | `CBIQ_DB_PATH` | C | `data/crossborder.db` | SQLite file |
 | `CBIQ_PRIORITY3_DIR` | C | `crossborder-iq-data/10_priority3_synthetic_data` | Priority 3 CSVs; optional |
 | `CBIQ_INTERNAL_API_KEY` | C and B | unset | Same value on both lets B read beneficiary accounts |
@@ -68,15 +69,19 @@ git fetch origin upload/crossborder-iq-2026-12-29
 git restore --source=FETCH_HEAD --worktree -- crossborder-iq-data/12_live_data crossborder-iq-data/10_priority3_synthetic_data
 ```
 
-A stale or invalid FX file blocks only new pricing:
+An invalid FX file (or, only when `CBIQ_FX_MAX_AGE_HOURS` is set, one older than that)
+blocks only new quotes:
 
-| Operation | With a stale FX file |
+| Operation | With an invalid or (configured-limit) stale FX file |
 |---|---|
-| `POST /quotes` and `POST /payments` for otherwise quotable currencies | 503 `FX_RATE_STALE` |
+| `POST /quotes` | 503 `FX_SNAPSHOT_INVALID` or `FX_RATE_STALE` |
+| `POST /payments` from a quote saved earlier | works until the quote's `expires_at`; nothing is priced again |
 | Listing and reading payments, status history and changes | works |
 | `/reconcile`, reconciliation runs and results | works |
 | Risk assessment of existing payments | works |
 
-The FX snapshot on that branch was observed on 2026-12-28, so it is past the 72-hour
-limit: quotes answer `FX_RATE_STALE` until the Data team supplies a newer file.
+The FX snapshot on that branch was observed on 2026-12-28. No maximum FX age is
+established, so it is not refused for its age; quotes show `fx.as_of` and
+`freshness_policy: not_established`. It has no `EUR_INR`, so EUR answers
+`FX_RATE_UNAVAILABLE`.
 Python 3.11+. Dependencies are in `requirements.txt` and `requirements-dev.txt`.

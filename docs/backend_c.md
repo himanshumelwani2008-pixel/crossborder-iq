@@ -13,8 +13,8 @@ This page replaces the earlier phase notes. Examples were produced by running th
 | Method and path | Purpose | Errors |
 |---|---|---|
 | `GET /health` | server check | |
-| `POST /quotes` | priced routes (see backend_a_integration.md) | 422, 503 |
-| `POST /payments` | record a payment from a fresh quote | 409 `DUPLICATE_PAYMENT`, `DUPLICATE_REFERENCE`; 422; 503 |
+| `POST /quotes` | priced routes, saved as an unchangeable quote (see backend_a_integration.md) | 422, 503 |
+| `POST /payments` | record a payment from a saved quote (`quote_id`, `quote_digest`); never prices again | 404 `QUOTE_NOT_FOUND`; 409 `QUOTE_MISMATCH`, `QUOTE_EXPIRED`, `QUOTE_INTEGRITY_FAILED`, `QUOTE_UNAVAILABLE`, `QUOTE_ALREADY_USED`, `DUPLICATE_PAYMENT`, `DUPLICATE_REFERENCE`; 422 `UNKNOWN_PROVIDER`; 503 |
 | `GET /payments`, `GET /payments/{id}` | records; filters status, supplier_id, invoice_id, source_generation | 404, 503 |
 | `GET/POST /payments/{id}/status` | history and transitions | 404; 409 `TRANSITION_NOT_ALLOWED`, `READ_ONLY_PAYMENT`; 422 `REASON_REQUIRED` |
 | `POST /reconcile` | preview against mock payments, not saved | 422 |
@@ -56,12 +56,17 @@ locally. Accounts are stored in SQLite unencrypted. Logs carry IDs and counts, n
 
 ### Create a payment
 
+First `POST /quotes` (see backend_a_integration.md); then name the saved quote. All
+examples on this page come from one run with invented test rates.
+
 ```http
 POST /payments
 {
+ "quote_id": "QTE-8EF1103DA83B41D08F80BF7FC290B34D",
+ "quote_digest": "b83afd55961263ce8f5c3c775577881cdcd8f5c012de3a9b1889ceb8c855ac7c",
  "invoice_id": "INV-DOC",
  "amount": "1000.00",
- "currency": "AUD",
+ "currency": "USD",
  "supplier_id": "SUP-DOC",
  "supplier_name": "Invented Supplier",
  "provider_id": "PROV_B"
@@ -72,44 +77,45 @@ POST /payments
 
 ```json
 {
- "payment_id": "PAY-60054135F1EA",
+ "payment_id": "PAY-9B79821518EA",
  "source_generation": "api",
  "invoice_id": "INV-DOC",
  "supplier_id": "SUP-DOC",
  "supplier_name": "Invented Supplier",
  "provider_id": "PROV_B",
  "provider_name": "Provider B",
- "reference": "CBQ-53CC813399",
+ "reference": "CBQ-1F38EE357B",
  "amount": "1000.00",
- "currency": "AUD",
- "mid_market_rate": "55",
- "fx_markup_cost_inr": "770.00",
+ "currency": "USD",
+ "mid_market_rate": "83",
+ "fx_markup_cost_inr": "1162.00",
  "fees_incl_gst_inr": "0.00",
- "total_cost_inr": "770.00",
- "total_debit_inr": "55770.00",
+ "total_cost_inr": "1162.00",
+ "total_debit_inr": "84162.00",
  "expected_debit_source": "quote_synthetic_estimate",
  "status": "CREATED",
  "sent_at": null,
  "processing_start_date": null,
  "credited_date": null,
  "is_mock": true,
- "pricing_approval": "data_approved_synthetic",
+ "pricing_approval": "project_supported_unconfirmed",
+ "quote_id": "QTE-8EF1103DA83B41D08F80BF7FC290B34D",
  "history": [
   {
    "status": "CREATED",
-   "changed_at": "2026-12-31T20:44:10.875593Z",
+   "changed_at": "2026-12-31T21:50:10.941446Z",
    "changed_on": "2027-01-01",
    "reason": null
   }
  ],
- "expected_debit_inr": "55770.00"
+ "expected_debit_inr": "84162.00"
 }
 ```
 
 ### Change status
 
 ```http
-POST /payments/PAY-60054135F1EA/status
+POST /payments/PAY-9B79821518EA/status
 {
  "status": "INITIATED"
 }
@@ -119,18 +125,18 @@ POST /payments/PAY-60054135F1EA/status
 
 ```json
 {
- "payment_id": "PAY-60054135F1EA",
+ "payment_id": "PAY-9B79821518EA",
  "status": "INITIATED",
  "is_mock": true,
  "history": [
   {
    "status": "CREATED",
-   "changed_at": "2026-12-31T20:44:10.875593Z",
+   "changed_at": "2026-12-31T21:50:10.941446Z",
    "reason": null
   },
   {
    "status": "INITIATED",
-   "changed_at": "2026-12-31T20:44:10.885599Z",
+   "changed_at": "2026-12-31T21:50:10.948712Z",
    "reason": null
   }
  ]
@@ -148,7 +154,7 @@ POST /reconciliation-runs
    "bank_line_id": "L1",
    "value_date": "2026-12-31",
    "debit_inr": "1.00",
-   "reference": "CBQ-53CC813399",
+   "reference": "CBQ-1F38EE357B",
    "description": "Invented Supplier"
   }
  ]
@@ -159,8 +165,8 @@ POST /reconciliation-runs
 
 ```json
 {
- "run_id": "RUN-493D0FC9BD3C4D28",
- "created_at": "2026-12-31T20:44:10.891837Z",
+ "run_id": "RUN-649C5159EA5A40C8",
+ "created_at": "2026-12-31T21:50:10.954215Z",
  "rules_version": "c-rules-1.0",
  "payment_source": "api",
  "statement_from": "2026-12-31",
@@ -177,19 +183,19 @@ POST /reconciliation-runs
   {
    "result": "needs_review",
    "method": "reference_conflict",
-   "explanation": "Reference matches, but bank debit differs from the estimated outlay by Rs -55769.00; debit is -1 days from initiation (allowed 0 to 5)",
+   "explanation": "Reference matches, but bank debit differs from the estimated outlay by Rs -84161.00; debit is -1 days from initiation (allowed 0 to 5)",
    "bank_line_id": "L1",
    "payment_id": null,
    "candidate_payment_ids": [
-    "PAY-60054135F1EA"
+    "PAY-9B79821518EA"
    ],
-   "amount_difference_inr": "-55769.00",
+   "amount_difference_inr": "-84161.00",
    "days_after_initiation": -1,
    "name_score": 100,
    "problems": [
     {
      "code": "AMOUNT_MISMATCH",
-     "message": "bank debit differs from the estimated outlay by Rs -55769.00",
+     "message": "bank debit differs from the estimated outlay by Rs -84161.00",
      "field": "debit_inr"
     },
     {
@@ -206,17 +212,17 @@ POST /reconciliation-runs
 ### Latest result for one payment
 
 ```http
-GET /payments/PAY-60054135F1EA/reconciliation
+GET /payments/PAY-9B79821518EA/reconciliation
 ```
 
 `200`
 
 ```json
 {
- "payment_id": "PAY-60054135F1EA",
+ "payment_id": "PAY-9B79821518EA",
  "reconciliation": {
-  "run_id": "RUN-493D0FC9BD3C4D28",
-  "created_at": "2026-12-31T20:44:10.891837Z",
+  "run_id": "RUN-649C5159EA5A40C8",
+  "created_at": "2026-12-31T21:50:10.954215Z",
   "rules_version": "c-rules-1.0",
   "statement_from": "2026-12-31",
   "statement_to": "2026-12-31",
@@ -226,19 +232,19 @@ GET /payments/PAY-60054135F1EA/reconciliation
    {
     "result": "needs_review",
     "method": "reference_conflict",
-    "explanation": "Reference matches, but bank debit differs from the estimated outlay by Rs -55769.00; debit is -1 days from initiation (allowed 0 to 5)",
+    "explanation": "Reference matches, but bank debit differs from the estimated outlay by Rs -84161.00; debit is -1 days from initiation (allowed 0 to 5)",
     "bank_line_id": "L1",
     "payment_id": null,
     "candidate_payment_ids": [
-     "PAY-60054135F1EA"
+     "PAY-9B79821518EA"
     ],
-    "amount_difference_inr": "-55769.00",
+    "amount_difference_inr": "-84161.00",
     "days_after_initiation": -1,
     "name_score": 100,
     "problems": [
      {
       "code": "AMOUNT_MISMATCH",
-      "message": "bank debit differs from the estimated outlay by Rs -55769.00",
+      "message": "bank debit differs from the estimated outlay by Rs -84161.00",
       "field": "debit_inr"
      },
      {

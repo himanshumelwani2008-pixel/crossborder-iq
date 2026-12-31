@@ -3,6 +3,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -47,12 +48,40 @@ def test_invalid_snapshot_is_refused(tmp_path, changes):
         load_fx_snapshot(snapshot(tmp_path, **changes), now=NOW)
 
 
-def test_stale_only_after_72_hours(tmp_path):
+def test_no_age_limit_by_default(tmp_path):
+    """No freshness policy is established, so none is applied or implied."""
     path = snapshot(tmp_path)
-    limit = datetime(2026, 12, 31, 0, 0, tzinfo=timezone.utc)
-    assert load_fx_snapshot(path, now=limit).rates
+    for later in (timedelta(hours=73), timedelta(days=30), timedelta(days=400)):
+        loaded = load_fx_snapshot(path, now=NOW + later)
+        assert loaded.rates and loaded.max_age is None
+        assert loaded.freshness_policy == "not_established" and loaded.stale_after is None
+
+
+def test_age_limit_only_when_configured(tmp_path):
+    path = snapshot(tmp_path)
+    limit = timedelta(hours=10)  # arbitrary test value, not a policy
+    edge = datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc)
+    loaded = load_fx_snapshot(path, now=edge, max_age=limit)
+    assert loaded.freshness_policy == "configured" and loaded.stale_after == edge
     with pytest.raises(FxRateStale):
-        load_fx_snapshot(path, now=limit + timedelta(seconds=1))
+        load_fx_snapshot(path, now=edge + timedelta(seconds=1), max_age=limit)
+
+
+@pytest.mark.parametrize("bad", [timedelta(0), timedelta(hours=-1), 72])
+def test_bad_age_limit_is_refused(tmp_path, bad):
+    with pytest.raises(ValueError):
+        load_fx_snapshot(snapshot(tmp_path), now=NOW, max_age=bad)
+
+
+def test_no_hard_coded_threshold():
+    import backend.fx_snapshot as module
+    assert not hasattr(module, "MAX_AGE")
+    assert "72" not in Path(module.__file__).read_text(encoding="utf-8")
+
+
+def test_values_are_decimal_not_float(tmp_path):
+    loaded = load_fx_snapshot(snapshot(tmp_path), now=NOW)
+    assert all(isinstance(v, Decimal) for v in loaded.rates.values())
 
 
 def test_future_date_is_refused(tmp_path):

@@ -1,14 +1,24 @@
 """Read and check the Data team's canonical FX snapshot (Backend A).
 
 Canonical file: ``crossborder-iq-data/12_live_data/fx_latest.json`` (ECB
-reference rates via Frankfurter). The Data team's rules, enforced here:
+reference rates via Frankfurter). Rules enforced here:
 
 * base ``INR`` and the convention "INR per 1 unit of foreign currency";
-* stale when the source observation date ``as_of`` is more than 72 hours
-  old. ``as_of`` is a date, so its age is counted from 00:00 UTC that day;
 * cached or fallback rates are never used;
 * every rate used has the same ``as_of`` as the snapshot;
-* AED has no approved source, so an AED entry is ignored.
+* AED has no approved source, so an AED entry is ignored;
+* values are parsed as ``Decimal``, never ``float``.
+
+**Freshness: no policy is established.** The Data team has not set a maximum
+FX age or an update frequency, so none is assumed. By default no age limit is
+enforced and ``FxSnapshot.freshness_policy`` is ``"not_established"``: callers
+must show ``as_of`` and must not describe the rates as fresh. A caller may pass
+``max_age`` once a project or Data decision supplies one; the snapshot is then
+refused with ``FxRateStale`` when ``as_of`` (counted from 00:00 UTC that day)
+is older than that. This module has no default threshold.
+
+A snapshot dated more than one day in the future is refused as invalid. That
+allows for time zones; it is a sanity check, not a freshness rule.
 
 Nothing here fetches a rate.
 """
@@ -23,7 +33,8 @@ from pathlib import Path
 from typing import Optional, Union
 
 __all__ = [
-    "DEFAULT_FX_PATH", "MAX_AGE", "NO_APPROVED_SOURCE", "FxSnapshot",
+    "DEFAULT_FX_PATH", "NO_APPROVED_SOURCE", "POLICY_NOT_ESTABLISHED",
+    "POLICY_CONFIGURED", "FxSnapshot",
     "FxSnapshotError", "FxSnapshotInvalid", "FxRateStale", "load_fx_snapshot",
 ]
 
@@ -31,7 +42,9 @@ DEFAULT_FX_PATH = (
     Path(__file__).resolve().parent.parent
     / "crossborder-iq-data" / "12_live_data" / "fx_latest.json"
 )
-MAX_AGE = timedelta(hours=72)
+#: ``FxSnapshot.freshness_policy`` values.
+POLICY_NOT_ESTABLISHED = "not_established"
+POLICY_CONFIGURED = "configured"
 BASE = "INR"
 CONVENTION = "INR per 1 unit of foreign currency"
 SOURCE_MARK = "European Central Bank"
@@ -47,7 +60,7 @@ class FxSnapshotInvalid(FxSnapshotError):
 
 
 class FxRateStale(FxSnapshotError):
-    """The observation date is more than 72 hours old."""
+    """The observation date is older than the ``max_age`` the caller configured."""
 
 
 @dataclass(frozen=True)
@@ -60,10 +73,19 @@ class FxSnapshot:
     retrieved_at: Optional[str]
     source: str
     rate_type: str
+    #: The age limit applied, or None when no freshness policy is established.
+    max_age: Optional[timedelta] = None
 
     @property
-    def stale_after(self) -> datetime:
-        return datetime.combine(self.as_of, time(), timezone.utc) + MAX_AGE
+    def freshness_policy(self) -> str:
+        return POLICY_NOT_ESTABLISHED if self.max_age is None else POLICY_CONFIGURED
+
+    @property
+    def stale_after(self) -> Optional[datetime]:
+        """When the rates stop being accepted; None without a freshness policy."""
+        if self.max_age is None:
+            return None
+        return datetime.combine(self.as_of, time(), timezone.utc) + self.max_age
 
 
 def _day(value: object) -> date:
@@ -76,13 +98,25 @@ def _day(value: object) -> date:
 
 
 def load_fx_snapshot(
-    path: Optional[Union[str, Path]] = None, *, now: Optional[datetime] = None
+    path: Optional[Union[str, Path]] = None,
+    *,
+    now: Optional[datetime] = None,
+    max_age: Optional[timedelta] = None,
 ) -> FxSnapshot:
     """Load ``path`` (default: the canonical file) and apply every rule.
 
+    Args:
+        path: The snapshot file. Defaults to the canonical ``fx_latest.json``.
+        now: The current time, for tests. Defaults to the UTC clock.
+        max_age: An age limit decided by the project or the Data team. None
+            (the default) enforces no age limit, because none is established.
+
     Raises:
         FxSnapshotInvalid, FxRateStale: with a message that holds no file path.
+        ValueError: if ``max_age`` is not a positive ``timedelta``.
     """
+    if max_age is not None and (not isinstance(max_age, timedelta) or max_age <= timedelta(0)):
+        raise ValueError("max_age must be a positive timedelta, or None for no age limit.")
     source_path = Path(path) if path is not None else DEFAULT_FX_PATH
     try:
         data = json.loads(
@@ -109,9 +143,10 @@ def load_fx_snapshot(
     observed = datetime.combine(as_of, time(), timezone.utc)
     if observed > current + timedelta(days=1):
         raise FxSnapshotInvalid("The FX snapshot as_of is in the future.")
-    if current - observed > MAX_AGE:
+    if max_age is not None and current - observed > max_age:
         raise FxRateStale(
-            f"FX rates observed on {as_of.isoformat()} are more than 72 hours old.")
+            f"FX rates observed on {as_of.isoformat()} are older than the configured "
+            f"maximum age of {max_age}.")
 
     rates: dict[str, object] = {}
     retrieved: Optional[str] = None
@@ -128,4 +163,4 @@ def load_fx_snapshot(
             retrieved = value if isinstance(value, str) else None
     rate_type = data.get("rate_type")
     return FxSnapshot(rates, as_of, retrieved, source,
-                      rate_type if isinstance(rate_type, str) else "unspecified")
+                      rate_type if isinstance(rate_type, str) else "unspecified", max_age)

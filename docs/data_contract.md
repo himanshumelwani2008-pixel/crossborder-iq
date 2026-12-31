@@ -10,9 +10,10 @@ confirmed**, so Priority 3 payments are never repriced and get no provider name.
 |---|---|
 | `base` is `INR`; `quote_convention` is `INR per 1 unit of foreign currency` | `FX_SNAPSHOT_INVALID` |
 | top-level `status` is `live` (cached and fallback refused); source is ECB | `FX_SNAPSHOT_INVALID` |
-| `as_of` (observation date) not older than 72 hours from 00:00 UTC | `FX_RATE_STALE` |
+| maximum age of `as_of`: **no policy established** by Data or the project, so not checked; responses say `freshness_policy: not_established`. Only if `CBIQ_FX_MAX_AGE_HOURS` is set | `FX_RATE_STALE` |
 | each rate used has the same `as_of` and status `live` | `FX_RATE_UNAVAILABLE` |
-| AED has no approved source; an AED entry is ignored | `FX_RATE_UNAVAILABLE` |
+| AED has no approved source; an AED entry is ignored (AED pricing is also disabled, so AED gets `PRICING_NOT_APPROVED` first) | `PRICING_NOT_APPROVED` |
+| values parsed as `Decimal`, never `float` | |
 
 `retrieved_at` in quote metadata is read from `retrieved_at`, or `fetched_at`, which is
 the field name the current file uses. Data should confirm which name is canonical.

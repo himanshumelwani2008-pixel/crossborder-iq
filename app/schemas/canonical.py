@@ -55,6 +55,7 @@ class PaymentSummary(BaseModel):
     credited_date: dt.date | None  # beneficiary credit, NOT a bank value_date
     is_mock: bool
     pricing_approval: str | None = None  # known only for payments created here
+    quote_id: str | None = None  # the saved quote a payment created here was recorded from
 
     @computed_field  # type: ignore[prop-decorator]
     @property

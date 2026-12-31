@@ -85,13 +85,18 @@ def servers(tmp_path_factory):
 
 def pay(c, number):
     quote = c.post("/quotes", json={
-        "invoice_id": f"INV-E{number}", "amount": f"{number}000.00", "currency": "AUD"})
+        "invoice_id": f"INV-E{number}", "amount": f"{number}000.00", "currency": "USD"})
     assert quote.status_code == 200, quote.text
+    saved = quote.json()
     created = c.post("/payments", json={
+        "quote_id": saved["quote_id"], "quote_digest": saved["quote_digest"],
         "invoice_id": f"INV-E{number}", "supplier_id": "SUP-E",
-        "supplier_name": "Invented Supplier", "amount": f"{number}000.00", "currency": "AUD",
-        "provider_id": quote.json()["cheapest_provider_id"], "beneficiary_account": ACCOUNT})
+        "supplier_name": "Invented Supplier", "amount": f"{number}000.00", "currency": "USD",
+        "provider_id": saved["cheapest_provider_id"], "beneficiary_account": ACCOUNT})
     assert created.status_code == 201, created.text
+    cheapest = saved["quotes"][0]
+    assert created.json()["total_debit_inr"] == cheapest["total_rupee_outlay"]
+    assert created.json()["quote_id"] == saved["quote_id"]
     payment_id = created.json()["payment_id"]
     for status in ("INITIATED", "PROCESSING", "COMPLETED"):
         assert c.post(f"/payments/{payment_id}/status", json={"status": status}).status_code == 200

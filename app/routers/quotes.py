@@ -1,4 +1,4 @@
-"""POST /quotes. Nothing is saved and no payment is changed."""
+"""POST /quotes. The returned quote is saved unchanged for POST /payments; no payment is changed."""
 
 from collections.abc import Callable, Coroutine
 from typing import Any
@@ -54,15 +54,19 @@ def _documented(description: str, *cases: tuple[str, str]) -> dict[str, Any]:
         503: _documented(
             "Pricing or a rate is not available. No quotes are returned",
             ("PRICING_NOT_APPROVED", "GBP provider pricing is not approved"),
-            ("CONFIRMATION_PENDING", "USD provider pricing has no Data-team approval yet."),
-            ("FX_RATE_UNAVAILABLE", "AED/INR rate is missing"),
-            ("FX_RATE_STALE", "FX rates are more than 72 hours old."),
+            ("FX_RATE_UNAVAILABLE", "EUR/INR rate is missing"),
+            ("FX_RATE_STALE", "Only when CBIQ_FX_MAX_AGE_HOURS is configured"),
+            ("CONFIGURATION_INVALID", "CBIQ_FX_MAX_AGE_HOURS must be a whole number of hours"),
             ("FX_SNAPSHOT_INVALID", "The FX snapshot base currency must be INR."),
             ("PRICING_UNAVAILABLE", "Provider pricing is not available")),
     },
 )
 def create_quote(body: QuoteRequest) -> QuoteResponse | JSONResponse:
-    """Rank every provider's synthetic quote for one invoice, cheapest first."""
+    """Rank every provider's synthetic quote for one invoice, cheapest first, and save it.
+
+    Only currencies Backend A prices are quoted (USD, EUR, JPY today); none is
+    Data-team approved, so ``confirmed`` is always false.
+    """
     try:
         return service.quote(body)
     except service.QuoteError as problem:

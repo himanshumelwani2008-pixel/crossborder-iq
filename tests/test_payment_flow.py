@@ -13,7 +13,7 @@ from tests.test_quotes import write_rates
 client = TestClient(app)
 IST = timezone(timedelta(hours=5, minutes=30))
 BODY = {"invoice_id": "INV-F1", "supplier_id": "SUP-F1", "supplier_name": "Invented Supplier",
-        "amount": "1000.00", "currency": "AUD", "provider_id": "PROV_B",
+        "amount": "1000.00", "currency": "USD", "provider_id": "PROV_B",
         "beneficiary_account": "TEST-ACCOUNT-1"}
 
 
@@ -22,15 +22,26 @@ def fresh_rates(monkeypatch, tmp_path):
     path = tmp_path / "rates.json"
     write_rates(path)
     monkeypatch.setenv(quote_service.FX_ENV_VAR, str(path))
-    monkeypatch.delenv(quote_service.DEMO_ENV_VAR, raising=False)
+    monkeypatch.delenv(quote_service.FX_MAX_AGE_ENV_VAR, raising=False)
     monkeypatch.delenv("CBIQ_INTERNAL_API_KEY", raising=False)
     monkeypatch.setenv("CBIQ_PRIORITY3_DIR", str(tmp_path))  # replaced where needed
     monkeypatch.setattr("app.loaders.priority3.current_dataset", lambda: None)
     payment_store.reset()
 
 
-def create(**changes):
-    return client.post("/payments", json={**BODY, **changes})
+def quoted(**changes):
+    """A saved quote for BODY's invoice (or the changed one)."""
+    request = {k: {**BODY, **changes}[k] for k in ("invoice_id", "amount", "currency")}
+    response = client.post("/quotes", json=request)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def create(quote=None, **changes):
+    """POST /payments from a saved quote; ``changes`` alter the payment request only."""
+    quote = quote or quoted()
+    return client.post("/payments", json={
+        **BODY, "quote_id": quote["quote_id"], "quote_digest": quote["quote_digest"], **changes})
 
 
 def move(payment_id, status, reason=None):
@@ -62,24 +73,24 @@ def latest(payment_id):
 
 
 def test_create_takes_costs_from_the_quote():
-    quote = client.post("/quotes", json={
-        "invoice_id": "INV-F1", "amount": "1000.00", "currency": "AUD"}).json()
+    quote = quoted()
     route = next(q for q in quote["quotes"] if q["provider_id"] == "PROV_B")
-    response = create()
+    response = create(quote)
     assert response.status_code == 201
     payment = response.json()
     assert payment["payment_id"].startswith("PAY-") and payment["status"] == "CREATED"
     assert payment["total_debit_inr"] == route["total_rupee_outlay"]
     assert payment["expected_debit_inr"] == payment["total_debit_inr"]
     assert payment["total_cost_inr"] == route["total_additional_cost_inr"]
-    assert payment["pricing_approval"] == "data_approved_synthetic"
+    assert payment["pricing_approval"] == "project_supported_unconfirmed"
+    assert payment["quote_id"] == quote["quote_id"]
     assert payment["sent_at"] is None and payment["credited_date"] is None
     assert "TEST-ACCOUNT" not in response.text
 
 
 @pytest.mark.parametrize("changes, status, code", [
-    ({"currency": "USD"}, 503, "CONFIRMATION_PENDING"),
-    ({"currency": "GBP"}, 503, "PRICING_NOT_APPROVED"),
+    ({"currency": "GBP"}, 409, "QUOTE_MISMATCH"),
+    ({"currency": "AUD"}, 409, "QUOTE_MISMATCH"),
     ({"provider_id": "NOBODY"}, 422, "UNKNOWN_PROVIDER"),
 ])
 def test_refused_creation_stores_nothing(changes, status, code):

@@ -1,10 +1,5 @@
 # Backend C integration contract (Backend A, Module 3)
 
-> **Partly superseded on 1 January 2027.** Data has since approved synthetic
-> fee conversion for AED, AUD and CAD, so those are enabled. Current approval,
-> FX and freshness rules are in [backend_a_integration.md](backend_a_integration.md),
-> which wins wherever this page disagrees. The function reference still applies.
-
 This is the contract Backend C builds against: the exact Python interfaces
 Backend A provides, what they return, how they fail, and which currencies
 can be quoted today. Everything here describes code on branch
@@ -109,6 +104,8 @@ it makes the checksum test fail, as it should.
 | `load_canonical_pricing` | `backend.provider_configs` | Yes, read-only (provider list, tax rate) |
 | `get_canonical_provider` | `backend.provider_configs` | Yes, read-only (one provider by id) |
 | `SUPPORTED_CURRENCIES`, `PRICING_ENABLED_CURRENCIES` | `backend.provider_configs` | Yes, read-only constants |
+| `pricing_approval(currency)` and its four status constants | `backend.provider_configs` | **Yes**: the only pricing policy. `"project_supported_unconfirmed"` (USD, EUR, JPY), `"pending_data_confirmation"` (GBP, SGD), `"pending_written_approval"` (AED, AUD, CAD), `"unsupported"`. No value means Data-approved |
+| `load_fx_snapshot` | `backend.fx_snapshot` | Yes, for the API layer: reads and checks the canonical snapshot (section 11) |
 | `get_provider_configs` + `compare_routes` | `backend.provider_configs`, `backend.cost_engine` | Lower level: prefer `quote_invoice_routes`, which calls them |
 | `convert_usd_fee`, `pricing_not_approved_message` | `backend.provider_configs` | Internal building blocks, not needed by Backend C |
 | Names starting with `_` | any | Internal |
@@ -310,9 +307,11 @@ calculation or in ranking.
 | `most_expensive_provider_id` | `str \| None` | last quote's id | `None` |
 | `unavailable_reason` | `str \| None` | `None` | one of the four reasons |
 | `message` | `str \| None` | `None` | plain explanation |
+| `pricing_approval` | `str \| None` | `"project_supported_unconfirmed"` | `pricing_approval(currency)`; set on every result from `quote_invoice_routes` |
 
 `RouteQuotes.to_dict()` gives the JSON-safe response body: Decimals become
-exact strings (never JSON floats), keys are in a fixed order, and each
+exact strings (never JSON floats), keys are in a fixed order (`pricing_approval`
+follows `status`), and each
 quote has `provider_id` and `provider_name` first, then fields 2–13 above.
 
 Constants: `AVAILABLE = "available"`, `UNAVAILABLE = "unavailable"`,
@@ -377,6 +376,7 @@ JPY 400,000 (available):
   "invoice_id": "INV-2041",
   "invoice_currency": "JPY",
   "status": "available",
+  "pricing_approval": "project_supported_unconfirmed",
   "unavailable_reason": null,
   "message": null,
   "cheapest_provider_id": "PROV_A",
@@ -457,6 +457,7 @@ GBP 2,500 (rate present, pricing disabled; SGD, AED, AUD and CAD give the same s
   "invoice_id": "INV-2042",
   "invoice_currency": "GBP",
   "status": "unavailable",
+  "pricing_approval": "pending_data_confirmation",
   "unavailable_reason": "pricing_not_approved",
   "message": "GBP provider pricing is not approved: converting the USD fixed and intermediary fees into GBP awaits written Data-team approval. No fees or quotes are produced.",
   "cheapest_provider_id": null,
@@ -472,6 +473,7 @@ EUR 2,500 (pricing enabled, no rate in the snapshot):
   "invoice_id": "INV-2043",
   "invoice_currency": "EUR",
   "status": "unavailable",
+  "pricing_approval": "project_supported_unconfirmed",
   "unavailable_reason": "missing_rate",
   "message": "EUR/INR rate is missing (INR per 1 EUR); no rate is assumed.",
   "cheapest_provider_id": null,
@@ -550,8 +552,13 @@ def cost_comparison(invoice_data: dict[str, Any], inr_rates: dict[str, str]) -> 
 
 ## 11. FX sources and freshness
 
-Backend A takes rates only from its caller: `backend/` reads no FX file,
-calls no service and contains no rate value (enforced by tests). The shared
+Backend A's pricing code takes rates only from its caller: it reads no FX
+file, calls no service and contains no rate value (enforced by tests). The
+one exception is `backend/fx_snapshot.py`, which reads only the canonical
+snapshot for the API layer and checks base, convention, live status, ECB
+source and a single observation date, ignores AED and parses values as
+`Decimal`. It applies **no age limit unless its caller passes `max_age`**,
+and reports `freshness_policy: "not_established"` otherwise. The shared
 snapshot is `12_live_data/fx_latest.json`. `01_fx_rates/LIVE_DATA_SCHEMA.md`
 (schema version 1) documents each `rates` entry, keyed like `USD_INR`, as
 `name`, numeric `value`, `as_of` (observation date), `fetched_at`, `source`
@@ -574,7 +581,8 @@ nevertheless absent from the snapshot is a question for the Data team.
 cannot judge freshness. Until a policy exists, the integration layer must
 pass only rates from the approved shared snapshot, and leave out (rather
 than substitute) any rate it does not accept; Backend A then returns
-`missing_rate` explicitly. No freshness threshold is invented here.
+`missing_rate` explicitly. No freshness threshold is invented here; the API
+enforces one only if `CBIQ_FX_MAX_AGE_HOURS` is set.
 
 ## 12. Priority 3 provider mapping: pending Data confirmation
 

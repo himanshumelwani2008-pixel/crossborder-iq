@@ -42,9 +42,15 @@ def _not_configured():
 
 
 @router.post("", response_model=Payment, status_code=201,
-             responses=documented(409, 422, 503))
+             responses=documented(404, 409, 422, 503))
 def create_payment(body: PaymentCreate):
-    """Record a payment from a quote. No money moves."""
+    """Record a payment from a saved quote (quote_id and quote_digest from POST /quotes).
+
+    The saved quote's amounts are recorded as they were quoted; nothing is priced
+    again. Refused: unknown, changed, expired or already used quotes, a request that
+    does not match the quote, and currencies whose pricing is no longer enabled.
+    No money moves.
+    """
     try:
         return payment_repository.create(body)
     except quotes.QuoteError as problem:

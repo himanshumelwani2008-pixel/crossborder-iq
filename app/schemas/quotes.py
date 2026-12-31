@@ -1,7 +1,7 @@
 """Request and response shapes for POST /quotes.
 
 Field names of a quote are Backend A's ``CostQuote`` names. No prices,
-rates or formulas live here.
+rates, formulas or pricing policy live here.
 """
 
 from decimal import Decimal
@@ -27,9 +27,13 @@ class FxUsed(BaseModel):
 
     usd_inr_rate: Decimal
     invoice_inr_rate: Decimal
-    as_of: str = Field(description="Date the source observed the rates.")
+    as_of: str = Field(description="Date the source observed the rates. Show it to the user.")
     retrieved_at: str | None = Field(description="When the Data team fetched them.")
-    stale_after: str = Field(description="72 hours after 00:00 UTC on as_of.")
+    freshness_policy: Literal["not_established", "configured"] = Field(
+        description="not_established: no maximum FX age has been set by the Data team or "
+                    "the project, so the rates' age was NOT checked.")
+    stale_after: str | None = Field(
+        description="When a configured age limit expires; null without a freshness policy.")
     source: str
     rate_type: str
 
@@ -49,7 +53,9 @@ class ProviderQuoteOut(BaseModel):
     true_cost_percentage: Decimal
 
 
-class QuoteResponse(BaseModel):
+class QuoteBody(BaseModel):
+    """A priced quote before it is saved. Never returned on its own."""
+
     invoice_id: str
     amount: Decimal
     currency: str
@@ -59,15 +65,30 @@ class QuoteResponse(BaseModel):
     cheapest_provider_id: str
     most_expensive_provider_id: str
     data_is_synthetic: Literal[True] = True
-    pricing_approval: Literal["data_approved_synthetic", "unconfirmed"]
-    confirmed: bool = Field(
-        description="False: demo-mode estimate from pricing the Data team has not approved.")
+    pricing_approval: Literal["project_supported_unconfirmed"] = Field(
+        description="Backend A's status. Pricing is produced by project decision; "
+                    "no currency has explicit Data-team approval.")
+    confirmed: Literal[False] = Field(
+        default=False, description="Always false: no quote is Data-team approved.")
+
+
+class QuoteResponse(QuoteBody):
+    """The quote as saved. POST /payments refers to it by quote_id and quote_digest."""
+
+    quote_id: str = Field(description="Identifies this saved, unchangeable quote.")
+    created_at: str
+    expires_at: str = Field(
+        description="After this, POST /payments refuses the quote. Prototype validity "
+                    "window, not a price guarantee.")
+    quote_digest: str = Field(
+        description="SHA-256 of the saved quote. Detects a changed record; it is not a "
+                    "signature and guarantees nothing about payment.")
 
 
 class ErrorDetail(BaseModel):
     code: Literal["INVALID_REQUEST", "UNSUPPORTED_CURRENCY", "PRICING_NOT_APPROVED",
-                  "CONFIRMATION_PENDING", "FX_RATE_UNAVAILABLE", "FX_RATE_STALE",
-                  "FX_SNAPSHOT_INVALID", "PRICING_UNAVAILABLE"]
+                  "FX_RATE_UNAVAILABLE", "FX_RATE_STALE", "FX_SNAPSHOT_INVALID",
+                  "PRICING_UNAVAILABLE", "CONFIGURATION_INVALID"]
     message: str
 
 

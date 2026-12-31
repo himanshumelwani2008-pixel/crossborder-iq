@@ -1,4 +1,4 @@
-"""SQLite storage (standard library). Holds created payments and reconciliation runs.
+"""SQLite storage (standard library). Holds saved quotes, created payments and reconciliation runs.
 
 Set CBIQ_DB_PATH to choose the file. The default is ``data/crossborder.db``.
 """
@@ -23,6 +23,19 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_payment_per_invoice
     ON payments (invoice_id) WHERE status NOT IN ('FAILED', 'RETURNED');
+CREATE TABLE IF NOT EXISTS quotes (
+    quote_id TEXT PRIMARY KEY,
+    body TEXT NOT NULL,
+    digest TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS quotes_are_immutable BEFORE UPDATE ON quotes
+    BEGIN SELECT RAISE(ABORT, 'saved quotes cannot be changed'); END;
+CREATE TRIGGER IF NOT EXISTS quotes_are_kept BEFORE DELETE ON quotes
+    BEGIN SELECT RAISE(ABORT, 'saved quotes cannot be deleted'); END;
+CREATE TABLE IF NOT EXISTS quote_uses (
+    quote_id TEXT PRIMARY KEY REFERENCES quotes (quote_id),
+    payment_id TEXT NOT NULL UNIQUE
+);
 CREATE TABLE IF NOT EXISTS reconciliation_runs (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     run_id TEXT NOT NULL UNIQUE,
