@@ -1,0 +1,265 @@
+"""Where Backend B reads payments and reference data from.
+
+``PaymentService`` is Backend C's side. ``ReferenceData`` covers suppliers,
+invoices and bank lines, which have no agreed owner yet. Both are read-only.
+
+The HTTP paths used by ``HttpPaymentService`` are PROPOSALS. Backend C has
+not agreed them and no such endpoints are known to exist.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Iterable, Mapping
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any, Optional, Protocol
+
+from backend.risk_models import InvoiceRecord
+from backend.risk_records import BankLine, PaymentData, SupplierData
+
+
+class PaymentServiceError(Exception):
+    """Base class for problems with the payment service."""
+
+
+class PaymentServiceUnavailable(PaymentServiceError):
+    """The service could not be reached or failed."""
+
+
+class InvalidPaymentResponse(PaymentServiceError):
+    """The service answered with data Backend B cannot trust."""
+
+
+class PaymentService(Protocol):
+    def get_payment(self, payment_id: str) -> Optional[PaymentData]: ...
+    def list_payments(self) -> tuple[PaymentData, ...]: ...
+
+
+class ReferenceData(Protocol):
+    def get_supplier(self, supplier_id: str) -> Optional[SupplierData]: ...
+    def list_suppliers(self) -> tuple[SupplierData, ...]: ...
+    def get_invoice(self, invoice_id: str) -> Optional[InvoiceRecord]: ...
+    def list_invoices(self) -> tuple[InvoiceRecord, ...]: ...
+    def list_bank_lines(self) -> Optional[tuple[BankLine, ...]]: ...
+    def warnings(self) -> tuple[str, ...]: ...
+
+
+class InMemoryPaymentService:
+    """Stand-in for Backend C in tests and demos."""
+
+    def __init__(self, payments: Iterable[PaymentData] = ()) -> None:
+        self._payments: dict[str, PaymentData] = {}
+        for payment in payments:
+            if payment.payment_id in self._payments:
+                raise ValueError(f"Duplicate payment_id: {payment.payment_id}.")
+            self._payments[payment.payment_id] = payment
+
+    def get_payment(self, payment_id: str) -> Optional[PaymentData]:
+        return self._payments.get(payment_id)
+
+    def list_payments(self) -> tuple[PaymentData, ...]:
+        return tuple(self._payments.values())
+
+
+class InMemoryReferenceData:
+    def __init__(
+        self,
+        suppliers: Iterable[SupplierData] = (),
+        invoices: Iterable[InvoiceRecord] = (),
+        bank_lines: Optional[Iterable[BankLine]] = None,
+        warnings: Iterable[str] = (),
+    ) -> None:
+        self._suppliers = {s.supplier_id: s for s in suppliers}
+        self._invoices = {i.invoice_id: i for i in invoices}
+        self._bank = None if bank_lines is None else tuple(bank_lines)
+        self._warnings = tuple(warnings)
+
+    def get_supplier(self, supplier_id: str) -> Optional[SupplierData]:
+        return self._suppliers.get(supplier_id)
+
+    def list_suppliers(self) -> tuple[SupplierData, ...]:
+        return tuple(self._suppliers.values())
+
+    def get_invoice(self, invoice_id: str) -> Optional[InvoiceRecord]:
+        return self._invoices.get(invoice_id)
+
+    def list_invoices(self) -> tuple[InvoiceRecord, ...]:
+        return tuple(self._invoices.values())
+
+    def list_bank_lines(self) -> Optional[tuple[BankLine, ...]]:
+        return self._bank
+
+    def warnings(self) -> tuple[str, ...]:
+        return self._warnings
+
+
+# --- Data team CSV files (read only) ---------------------------------------
+
+_DECIMALS = ("total_debit_inr", "mid_market_rate", "fx_markup_cost_inr",
+             "fees_incl_gst_inr", "total_cost_inr")
+
+
+def payment_from_mapping(row: Mapping[str, Any]) -> PaymentData:
+    """Build PaymentData from text or JSON fields. Raises ValueError."""
+    def text(name: str) -> Optional[str]:
+        value = row.get(name)
+        if value is None or value == "":
+            return None
+        if not isinstance(value, str):
+            raise ValueError(f"{name} must be text.")
+        return value.strip()
+
+    def number(name: str) -> Optional[Decimal]:
+        value = row.get(name)
+        if value is None or value == "":
+            return None
+        if isinstance(value, bool) or not isinstance(value, (str, int, Decimal)):
+            raise ValueError(f"{name} must be a number.")
+        try:
+            return Decimal(value)
+        except InvalidOperation:
+            raise ValueError(f"{name} is not a number.") from None
+
+    sent = text("sent_at") or text("sent_at_ist")
+    credited = text("credited_date")
+    return PaymentData(
+        credited_date=date.fromisoformat(credited) if credited else None,
+        payment_id=text("payment_id"), invoice_id=text("invoice_id"),
+        supplier_id=text("supplier_id"), amount=number("amount"),
+        currency=text("currency"), reference=text("reference"),
+        beneficiary_account=text("beneficiary_account"),
+        sent_at=datetime.fromisoformat(sent) if sent else None,
+        status=text("status"), provider_id=text("provider_id"),
+        **{name: number(name) for name in _DECIMALS},
+    )
+
+
+def _decimal(value: str) -> Decimal:
+    try:
+        return Decimal(value)
+    except InvalidOperation:
+        raise ValueError(f"not a number: {value!r}") from None
+
+
+def _read(path: Path, build: Callable[[dict], Any], key: str, warnings: list[str]) -> list:
+    """Read a CSV. Bad or repeated rows are skipped and reported, never guessed."""
+    records: dict[str, Any] = {}
+    repeated: set[str] = set()
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        for number, row in enumerate(csv.DictReader(handle), start=2):
+            try:
+                record = build(row)
+            except (ValueError, KeyError, TypeError) as error:
+                warnings.append(f"{path.name} line {number} rejected: {error}")
+                continue
+            identifier = getattr(record, key)
+            if identifier in records:
+                repeated.add(identifier)
+            records[identifier] = record
+    for identifier in sorted(repeated):
+        warnings.append(f"{path.name}: {key} {identifier} is repeated; all copies ignored.")
+        del records[identifier]
+    return list(records.values())
+
+
+def load_dataset(folder: Path, prefix: str = "") -> tuple[InMemoryPaymentService, InMemoryReferenceData]:
+    """Load one Data team folder without changing it.
+
+    ``prefix`` is ``""`` for ``07_synthetic_demo_data`` and ``"priority3_"``
+    for ``10_priority3_synthetic_data``.
+    """
+    folder = Path(folder)
+    warnings: list[str] = []
+    master = folder / f"{prefix}supplier_master.csv"
+    if not master.exists():
+        master = folder / f"{prefix}suppliers.csv"
+    suppliers = _read(master, lambda r: SupplierData(
+        r["supplier_id"], r.get("name") or r.get("supplier_name"), r.get("country"),
+        r.get("currency"), r.get("bank_account") or r.get("beneficiary_account")),
+        "supplier_id", warnings)
+    invoices = _read(folder / f"{prefix}invoices.csv", lambda r: InvoiceRecord(
+        r["invoice_id"], r["supplier_id"], r["invoice_number"], _decimal(r["amount"]),
+        r["currency"], date.fromisoformat(r["issue_date"])), "invoice_id", warnings)
+    payments = _read(folder / f"{prefix}payments.csv", payment_from_mapping,
+                     "payment_id", warnings)
+    bank_path = folder / f"{prefix}bank_statement.csv"
+    bank = None
+    if bank_path.exists():
+        bank = _read(bank_path, lambda r: BankLine(
+            r.get("line_id") or r["bank_line_id"], date.fromisoformat(r["value_date"]),
+            _decimal(r["debit_inr"]), r.get("reference") or "",
+            r.get("description") or "", r.get("currency") or "INR"), "line_id", warnings)
+    return (InMemoryPaymentService(payments),
+            InMemoryReferenceData(suppliers, invoices, bank, warnings))
+
+
+def load_purpose_codes(invoices_file: Path) -> dict[str, str]:
+    """invoice_id -> purpose_code, needed only by the scoring model."""
+    with Path(invoices_file).open(encoding="utf-8-sig", newline="") as handle:
+        return {r["invoice_id"]: r["purpose_code"] for r in csv.DictReader(handle)
+                if r.get("invoice_id") and r.get("purpose_code")}
+
+
+# --- Backend C over HTTP (proposed contract) --------------------------------
+
+Fetch = Callable[[str, float], tuple[int, bytes]]
+
+
+def _fetch(url: str, timeout: float) -> tuple[int, bytes]:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            return response.status, response.read(5_000_000)
+    except urllib.error.HTTPError as error:
+        return error.code, b""
+
+
+class HttpPaymentService:
+    """PROPOSED: GET {base}/payments/{payment_id} and GET {base}/payments."""
+
+    def __init__(self, base_url: str, timeout: float = 5.0, fetch: Fetch = _fetch) -> None:
+        if urllib.parse.urlparse(base_url).scheme not in ("http", "https"):
+            raise ValueError("The Backend C URL must start with http:// or https://.")
+        self._base, self._timeout, self._fetch = base_url.rstrip("/"), timeout, fetch
+
+    def _get(self, path: str) -> Optional[Any]:
+        try:
+            status, body = self._fetch(self._base + path, self._timeout)
+        except (OSError, ValueError) as error:
+            raise PaymentServiceUnavailable(
+                f"Backend C unreachable ({type(error).__name__}).") from None
+        if status == 404:
+            return None
+        if status != 200:
+            raise PaymentServiceUnavailable(f"Backend C returned HTTP {status}.")
+        try:
+            return json.loads(body, parse_float=Decimal)
+        except ValueError:
+            raise InvalidPaymentResponse("Backend C did not return valid JSON.") from None
+
+    @staticmethod
+    def _parse(row: Any) -> PaymentData:
+        try:
+            return payment_from_mapping(row)
+        except (ValueError, TypeError, AttributeError) as error:
+            raise InvalidPaymentResponse(f"Invalid payment from Backend C: {error}") from None
+
+    def get_payment(self, payment_id: str) -> Optional[PaymentData]:
+        row = self._get("/payments/" + urllib.parse.quote(payment_id, safe=""))
+        if row is None:
+            return None
+        payment = self._parse(row)
+        if payment.payment_id != payment_id:
+            raise InvalidPaymentResponse("Backend C returned a different payment_id.")
+        return payment
+
+    def list_payments(self) -> tuple[PaymentData, ...]:
+        rows = self._get("/payments")
+        if not isinstance(rows, list):
+            raise InvalidPaymentResponse("Backend C payment list must be a JSON array.")
+        return tuple(self._parse(row) for row in rows)
