@@ -53,10 +53,10 @@ CURRENCIES = ("USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD")
 NON_USD = CURRENCIES[1:]
 #: Currencies whose provider pricing get_provider_configs produces (a
 #: project decision; no currency has explicit Data-team pricing approval).
-ENABLED = ("USD", "EUR", "JPY")
+ENABLED = ("USD", "EUR", "JPY", "AED", "AUD", "CAD")
 #: Supported by the conversion, but pricing disabled until explicit written
 #: Data-team confirmation: get_provider_configs refuses them.
-DISABLED = ("GBP", "SGD", "AED", "AUD", "CAD")
+DISABLED = ("GBP", "SGD")
 #: Invoice amount per currency: 1,000 units, or ¥150,000 for JPY.
 AMOUNTS = {c: Decimal("1000") for c in CURRENCIES} | {"JPY": Decimal("150000")}
 #: Illustrative rates, INR per 1 unit of each currency. Test fixtures only.

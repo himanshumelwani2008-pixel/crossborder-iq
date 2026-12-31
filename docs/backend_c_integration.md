@@ -1,5 +1,10 @@
 # Backend C integration contract (Backend A, Module 3)
 
+> **Partly superseded on 1 January 2027.** Data has since approved synthetic
+> fee conversion for AED, AUD and CAD, so those are enabled. Current approval,
+> FX and freshness rules are in [backend_a_integration.md](backend_a_integration.md),
+> which wins wherever this page disagrees. The function reference still applies.
+
 This is the contract Backend C builds against: the exact Python interfaces
 Backend A provides, what they return, how they fail, and which currencies
 can be quoted today. Everything here describes code on branch

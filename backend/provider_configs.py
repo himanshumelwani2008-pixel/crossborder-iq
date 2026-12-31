@@ -24,25 +24,18 @@ amounts, and are passed through unchanged. USD invoices need no conversion.
 Converted fees are not rounded (50 significant digits); the cost engine
 rounds each INR result once, as usual.
 
-**Supported is not the same as enabled.** ``SUPPORTED_CURRENCIES`` lists
-the currencies the conversion handles (eight). Provider pricing is produced
-only for ``PRICING_ENABLED_CURRENCIES``: USD, EUR and JPY. No currency has
-explicit written Data-team pricing approval; these three are enabled by
-project decision (USD and JPY to preserve existing supported behaviour; EUR
-pricing enabled, with EUR quotes still gated on an approved, matching EUR
-rate supplied by the caller). GBP, SGD, AED, AUD and CAD are disabled until
-explicit written Data-team confirmation, so ``get_provider_configs`` refuses
-them with a ``ValueError`` instead of returning unconfirmed prices. Enabling
-a currency is a change to that constant in code, nowhere else.
+**Supported is not the same as enabled or approved.** ``SUPPORTED_CURRENCIES``
+lists what the conversion handles. ``pricing_approval`` says what the Data team
+has confirmed:
 
-**Ownership.** The Data team owns provider identity (``provider_id``,
-``name``) and the seed records; Backend A owns the pricing logic and the
-pricing values. This module never renames, re-ids or adds providers.
+* ``data_approved_synthetic`` (AED, AUD, CAD): Data approved converting the USD
+  fixed and intermediary fees as synthetic demonstration pricing.
+* ``unconfirmed`` (USD, EUR, JPY): enabled by project decision only. The API
+  layer must not present these quotes as confirmed.
+* ``not_approved`` (GBP, SGD): no prices are produced.
 
-**Synthetic data.** All providers and fees are made-up prototype values,
-not real provider pricing. Exchange rates are inputs from the
-Data/integration layer: nothing here fetches rates or calls any external
-service.
+AED pricing is approved but has no approved FX source (see
+``backend.fx_snapshot``). Enabling a currency is a change to these constants.
 """
 
 from __future__ import annotations
@@ -68,6 +61,12 @@ __all__ = [
     "DEFAULT_PROVIDERS_PATH",
     "SUPPORTED_CURRENCIES",
     "PRICING_ENABLED_CURRENCIES",
+    "DATA_APPROVED_CURRENCIES",
+    "UNCONFIRMED_CURRENCIES",
+    "APPROVED_SYNTHETIC",
+    "UNCONFIRMED",
+    "NOT_APPROVED",
+    "pricing_approval",
     "CANONICAL_FEE_CURRENCY",
     "CanonicalProvider",
     "CanonicalPricing",
@@ -91,13 +90,25 @@ SUPPORTED_CURRENCIES: tuple[str, ...] = (
     "USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD",
 )
 
-#: Invoice currencies whose provider pricing is produced. This is a project
-#: decision, not a record of Data-team approval: no currency has explicit
-#: written Data-team pricing approval. USD and JPY preserve existing
-#: supported behaviour; EUR pricing is enabled but needs an approved,
-#: matching EUR rate from the caller. GBP, SGD, AED, AUD and CAD are disabled
-#: until explicit written Data-team confirmation; add a code here only then.
-PRICING_ENABLED_CURRENCIES: tuple[str, ...] = ("USD", "EUR", "JPY")
+#: Data-team written approval: synthetic demonstration pricing only.
+DATA_APPROVED_CURRENCIES: tuple[str, ...] = ("AED", "AUD", "CAD")
+#: Enabled by project decision. NOT approved by the Data team.
+UNCONFIRMED_CURRENCIES: tuple[str, ...] = ("USD", "EUR", "JPY")
+#: Invoice currencies whose provider pricing is produced.
+PRICING_ENABLED_CURRENCIES: tuple[str, ...] = ("USD", "EUR", "JPY", "AED", "AUD", "CAD")
+
+APPROVED_SYNTHETIC = "data_approved_synthetic"
+UNCONFIRMED = "unconfirmed"
+NOT_APPROVED = "not_approved"
+
+
+def pricing_approval(currency: str) -> str:
+    """The Data team's confirmation status for ``currency``'s synthetic pricing."""
+    if currency in DATA_APPROVED_CURRENCIES:
+        return APPROVED_SYNTHETIC
+    if currency in UNCONFIRMED_CURRENCIES:
+        return UNCONFIRMED
+    return NOT_APPROVED
 
 #: The currency of the canonical fixed and intermediary fees.
 CANONICAL_FEE_CURRENCY = "USD"
@@ -403,10 +414,8 @@ def get_provider_configs(
     ``provider_id``, which ``compare_routes`` copies into each ``CostQuote``.
 
     Args:
-        currency: one of ``PRICING_ENABLED_CURRENCIES``: USD, EUR or JPY.
-            GBP, SGD, AED, AUD and CAD are supported by the conversion but
-            disabled until explicit Data-team confirmation, so they are
-            refused.
+        currency: one of ``PRICING_ENABLED_CURRENCIES``: USD, EUR, JPY, AED,
+            AUD or CAD. GBP and SGD are refused.
         usd_inr_rate: INR per 1 USD. Always required.
         invoice_inr_rate: INR per 1 unit of ``currency``. Required for
             every currency except USD (for JPY: INR per 1 yen, such as
