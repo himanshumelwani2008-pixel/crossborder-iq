@@ -32,7 +32,7 @@ from backend.cost_engine import calculate_payment_cost, compare_routes
 from backend.cost_models import CostComparison, CostQuote, Invoice, ProviderConfig
 from backend.provider_configs import (
     DEFAULT_PROVIDERS_PATH,
-    PRICING_APPROVED_CURRENCIES,
+    PRICING_ENABLED_CURRENCIES,
     SUPPORTED_CURRENCIES,
     CanonicalPricing,
     CanonicalProvider,
@@ -51,11 +51,12 @@ CANONICAL_PATH = REPO_ROOT / "crossborder-iq-data" / "07_synthetic_demo_data" / 
 DATA_TEAM_SOURCE_SHA256 = "d974e36e7b82b39ec8fa37a14a17b21577eeba79c619fdeed195e84f1e7d0a74"
 CURRENCIES = ("USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD")
 NON_USD = CURRENCIES[1:]
-#: Currencies whose provider pricing get_provider_configs produces.
-PRICED = ("USD", "EUR", "GBP", "SGD", "JPY")
-#: Supported by the conversion, but converted-fee pricing awaits written
-#: Data-team approval: get_provider_configs refuses them.
-PENDING = ("AED", "AUD", "CAD")
+#: Currencies whose provider pricing get_provider_configs produces (a
+#: project decision; no currency has explicit Data-team pricing approval).
+ENABLED = ("USD", "EUR", "JPY")
+#: Supported by the conversion, but pricing disabled until explicit written
+#: Data-team confirmation: get_provider_configs refuses them.
+DISABLED = ("GBP", "SGD", "AED", "AUD", "CAD")
 #: Invoice amount per currency: 1,000 units, or ¥150,000 for JPY.
 AMOUNTS = {c: Decimal("1000") for c in CURRENCIES} | {"JPY": Decimal("150000")}
 #: Illustrative rates, INR per 1 unit of each currency. Test fixtures only.
@@ -159,13 +160,14 @@ INR_FIELDS = EXPECTED_FIELDS[:7] + ("total_fee_cost_inr",)
 def configs(currency: str) -> list[ProviderConfig]:
     """Provider configs for ``currency`` at the fixture rates.
 
-    For AED, AUD and CAD, ``get_provider_configs`` refuses to produce
-    pricing until the Data team approves it (``TestPricingApproval``). Their
-    rows still check the conversion formula and the engine: the configs are
-    built here from ``convert_usd_fee`` exactly as ``get_provider_configs``
-    would build them once approved. They are hypothetical, never served.
+    For GBP, SGD, AED, AUD and CAD, ``get_provider_configs`` refuses to
+    produce pricing until the Data team confirms it (``TestPricingEnabled``).
+    Their rows still check the conversion formula and the engine: the
+    configs are built here from ``convert_usd_fee`` exactly as
+    ``get_provider_configs`` would build them once enabled. They are
+    hypothetical, never served.
     """
-    if currency in PRICED:
+    if currency in ENABLED:
         return get_provider_configs(currency, usd_inr_rate=USD_INR, invoice_inr_rate=RATES[currency])
     return [
         ProviderConfig(
@@ -484,8 +486,8 @@ class TestConversion:
 
     def test_not_converted_twice(self) -> None:
         """Passing converted configs to the engine converts to INR once only."""
-        quote = by_name(compare("GBP"))["Provider C"]
-        assert quote.fixed_fee_inr == Decimal("2490.00")  # USD 30 × 83, not × 83 × 83/105
+        quote = by_name(compare("EUR"))["Provider C"]
+        assert quote.fixed_fee_inr == Decimal("2490.00")  # USD 30 × 83, not × 83 × 83/90
 
     @pytest.mark.parametrize("currency", NON_USD)
     def test_all_four_providers(self, currency: str) -> None:
@@ -498,12 +500,12 @@ class TestConversion:
 
 
 class TestRateValidation:
-    @pytest.mark.parametrize("currency", PRICED)
+    @pytest.mark.parametrize("currency", ENABLED)
     def test_missing_usd_rate(self, currency: str) -> None:
         with pytest.raises(ValueError, match="USD/INR rate is missing"):
             get_provider_configs(currency, usd_inr_rate=None, invoice_inr_rate=RATES[currency])  # type: ignore[arg-type]
 
-    @pytest.mark.parametrize("currency", PRICED[1:])
+    @pytest.mark.parametrize("currency", ENABLED[1:])
     def test_missing_invoice_currency_rate(self, currency: str) -> None:
         with pytest.raises(ValueError, match=f"{currency}/INR rate is missing"):
             get_provider_configs(currency, usd_inr_rate=USD_INR)
@@ -518,9 +520,9 @@ class TestRateValidation:
     @pytest.mark.parametrize("bad", [83.0, 83, "83", True, [83]])
     def test_bad_rate_types(self, bad: Any) -> None:
         with pytest.raises(ValueError, match="must be a Decimal"):
-            get_provider_configs("GBP", usd_inr_rate=bad, invoice_inr_rate=Decimal("105"))
+            get_provider_configs("EUR", usd_inr_rate=bad, invoice_inr_rate=Decimal("90"))
         with pytest.raises(ValueError, match="must be a Decimal"):
-            get_provider_configs("GBP", usd_inr_rate=USD_INR, invoice_inr_rate=bad)
+            get_provider_configs("EUR", usd_inr_rate=USD_INR, invoice_inr_rate=bad)
 
     def test_convert_usd_fee_validates(self) -> None:
         with pytest.raises(ValueError, match="USD/INR rate must be greater than zero"):
@@ -627,13 +629,13 @@ class TestCostEngineIntegration:
 
 
 class TestProviderIdentityOnQuotes:
-    @pytest.mark.parametrize("currency", PRICED)
+    @pytest.mark.parametrize("currency", ENABLED)
     def test_configs_carry_canonical_id(self, currency: str) -> None:
         assert [(c.provider_id, c.provider_name) for c in configs(currency)] == [
             (pid, v[0]) for pid, v in CANONICAL.items()
         ]
 
-    @pytest.mark.parametrize("currency", PRICED)
+    @pytest.mark.parametrize("currency", ENABLED)
     def test_every_quote_has_id_and_name(self, currency: str) -> None:
         quotes = compare(currency).quotes
         assert sorted((q.provider_id, q.provider_name) for q in quotes) == sorted(
@@ -641,7 +643,7 @@ class TestProviderIdentityOnQuotes:
         )
         assert all(isinstance(q.provider_id, str) and q.provider_id for q in quotes)
 
-    @pytest.mark.parametrize("currency", PRICED)
+    @pytest.mark.parametrize("currency", ENABLED)
     def test_id_does_not_change_any_amount(self, currency: str) -> None:
         """Identity is carried, never priced: removing the id gives the same numbers."""
         with_id = compare(currency)
@@ -687,17 +689,17 @@ class TestProviderIdentityOnQuotes:
 
 
 # ---------------------------------------------------------------------------
-# E3. Pricing approval: supported is not the same as priced
+# E3. Pricing enabled: supported is not the same as enabled
 # ---------------------------------------------------------------------------
 
 
-class TestPricingApproval:
-    def test_approved_set(self) -> None:
-        assert PRICING_APPROVED_CURRENCIES == PRICED
-        assert set(SUPPORTED_CURRENCIES) - set(PRICING_APPROVED_CURRENCIES) == set(PENDING)
+class TestPricingEnabled:
+    def test_enabled_set(self) -> None:
+        assert PRICING_ENABLED_CURRENCIES == ENABLED
+        assert set(SUPPORTED_CURRENCIES) - set(PRICING_ENABLED_CURRENCIES) == set(DISABLED)
 
-    @pytest.mark.parametrize("currency", PENDING)
-    def test_pending_currency_refused_with_explicit_error(self, currency: str) -> None:
+    @pytest.mark.parametrize("currency", DISABLED)
+    def test_disabled_currency_refused_with_explicit_error(self, currency: str) -> None:
         message = (
             f"{currency} provider pricing is not approved: converting the USD fixed and "
             f"intermediary fees into {currency} awaits written Data-team approval. "
@@ -707,7 +709,7 @@ class TestPricingApproval:
             get_provider_configs(currency, usd_inr_rate=USD_INR, invoice_inr_rate=RATES[currency])
         assert str(error.value) == message
 
-    @pytest.mark.parametrize("currency", PENDING)
+    @pytest.mark.parametrize("currency", DISABLED)
     def test_refused_before_any_rate_check(self, currency: str) -> None:
         """No rate, a bad rate or a good rate: the answer is the same."""
         for kwargs in ({}, {"invoice_inr_rate": Decimal("0")}, {"invoice_inr_rate": RATES[currency]}):
@@ -716,7 +718,7 @@ class TestPricingApproval:
         with pytest.raises(ValueError, match="pricing is not approved"):
             get_provider_configs(currency, usd_inr_rate=None, invoice_inr_rate=RATES[currency])  # type: ignore[arg-type]
 
-    @pytest.mark.parametrize("currency", PENDING)
+    @pytest.mark.parametrize("currency", DISABLED)
     def test_formula_itself_still_supported(self, currency: str) -> None:
         """Only the approval is missing: the conversion is exact for these currencies too."""
         rate = RATES[currency]

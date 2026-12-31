@@ -44,7 +44,7 @@ from backend.cost_engine import compare_routes, validate_invoice
 from backend.cost_models import CostQuote, Invoice
 from backend.provider_configs import (
     CANONICAL_FEE_CURRENCY,
-    PRICING_APPROVED_CURRENCIES,
+    PRICING_ENABLED_CURRENCIES,
     SUPPORTED_CURRENCIES,
     CanonicalPricing,
     get_provider_configs,
@@ -174,14 +174,16 @@ def available_currencies(inr_rates: Mapping[str, Decimal]) -> tuple[str, ...]:
     """Supported currencies that can actually be quoted with these rates.
 
     ``SUPPORTED_CURRENCIES`` lists what the conversion logic handles. A
-    currency can be quoted only if its provider pricing is approved
-    (``PRICING_APPROVED_CURRENCIES``) **and** ``inr_rates`` has a valid USD
+    currency can be quoted only if its provider pricing is enabled
+    (``PRICING_ENABLED_CURRENCIES``) **and** ``inr_rates`` has a valid USD
     rate and a valid rate for that currency. This function only checks the
     rates it is given: choosing the source, its freshness and approving each
     rate belong to the integration layer, with the Data team, and nothing is
     filled in from elsewhere. With the current snapshot
-    ``12_live_data/fx_latest.json`` the result is USD, GBP, SGD and JPY: EUR
-    has no rate there, and AED, AUD and CAD have no approved pricing.
+    ``12_live_data/fx_latest.json`` the result is USD and JPY: EUR has no
+    rate there, and GBP, SGD, AED, AUD and CAD have pricing disabled.
+    Whether a supplied rate is approved, and from the right observation
+    date, is not visible here: the caller must pass only such rates.
 
     Args:
         inr_rates: INR per 1 unit of each currency, as Decimals.
@@ -203,7 +205,7 @@ def available_currencies(inr_rates: Mapping[str, Decimal]) -> tuple[str, ...]:
     return tuple(
         code
         for code in SUPPORTED_CURRENCIES
-        if code in PRICING_APPROVED_CURRENCIES and _rate_problem(inr_rates, code) is None
+        if code in PRICING_ENABLED_CURRENCIES and _rate_problem(inr_rates, code) is None
     )
 
 
@@ -228,7 +230,7 @@ def quote_invoice_routes(
     Returns:
         A ``RouteQuotes``: available with ranked quotes, or unavailable with a
         reason and message. Reasons are checked in this order:
-        ``unsupported_currency``, ``pricing_not_approved`` (AED, AUD, CAD:
+        ``unsupported_currency``, ``pricing_not_approved`` (GBP, SGD, AED, AUD, CAD:
         whatever rates are given), ``missing_rate``, ``invalid_rate``.
 
     Raises:
@@ -264,7 +266,7 @@ def quote_invoice_routes(
             f"Unsupported currency {currency!r}. Supported currencies: "
             f"{', '.join(SUPPORTED_CURRENCIES)}.",
         )
-    if currency not in PRICING_APPROVED_CURRENCIES:
+    if currency not in PRICING_ENABLED_CURRENCIES:
         return unavailable(PRICING_NOT_APPROVED, pricing_not_approved_message(currency))
     for code in dict.fromkeys((CANONICAL_FEE_CURRENCY, currency)):  # USD first, no repeats
         problem = _rate_problem(inr_rates, code)

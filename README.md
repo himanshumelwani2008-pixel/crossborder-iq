@@ -74,11 +74,14 @@ Main features:
   currency. Exchange rates are inputs (INR per 1 unit, so per 1 yen for
   JPY); nothing is fetched or filled in.
 - **Currencies**: eight are supported by the conversion (USD, EUR, GBP,
-  SGD, JPY, AED, AUD, CAD), and pricing is approved for five (USD, EUR,
-  GBP, SGD, JPY). **AED, AUD and CAD always come back `unavailable` /
-  `pricing_not_approved`** until the Data team approves converting their
-  fees in writing. With the shared snapshot `12_live_data/fx_latest.json`,
-  USD, GBP, SGD and JPY can be quoted; EUR comes back `missing_rate`.
+  SGD, JPY, AED, AUD, CAD). **No currency has explicit written Data-team
+  pricing approval.** Pricing is enabled for USD, EUR and JPY by project
+  decision (USD and JPY preserve existing behaviour; EUR also needs an
+  approved, matching EUR rate). **GBP, SGD, AED, AUD and CAD always come
+  back `unavailable` / `pricing_not_approved`** until the Data team
+  confirms in writing. With the shared snapshot
+  `12_live_data/fx_latest.json`, USD and JPY can be quoted; EUR comes back
+  `missing_rate`.
 - **Quotes for Backend C**: `quote_invoice_routes(invoice, inr_rates)`
   returns every provider's quote, ranked, or an explicit `unavailable`
   result. Every `CostQuote` carries `provider_id` and `provider_name`

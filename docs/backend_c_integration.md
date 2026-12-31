@@ -18,9 +18,10 @@ here says they have been done.
 | Provider identities | `BANK` / `Bank wire`, `PROV_A` / `Provider A`, `PROV_B` / `Provider B`, `PROV_C` / `Provider C`, exactly as in the file. Owned by the Data team; **not formally confirmed as permanently stable**. |
 | `provider_id` and `provider_name` on every quote | **Done.** Every `CostQuote` priced from `providers.json` carries both. |
 | Supported currencies (conversion logic exists) | USD, EUR, GBP, SGD, JPY, AED, AUD, CAD |
-| Pricing approved | USD, EUR, GBP, SGD, JPY |
-| Pricing awaiting written Data approval | **AED, AUD, CAD**: always `unavailable` / `pricing_not_approved` |
-| Quotable with the shared snapshot `fx_latest.json` (2026-12-28) | **USD, GBP, SGD, JPY**. EUR: `missing_rate` (no EUR rate in the snapshot) |
+| Explicit written Data-team pricing approval | **None recorded, for any currency** (section 6) |
+| Pricing enabled (project decision) | USD, EUR, JPY (`PRICING_ENABLED_CURRENCIES`) |
+| Pricing disabled until explicit Data-team confirmation | **GBP, SGD, AED, AUD, CAD**: always `unavailable` / `pricing_not_approved` |
+| Quotable with the shared snapshot `fx_latest.json` (2026-12-28) | **USD, JPY**. EUR: `missing_rate` (no EUR rate in the snapshot) |
 | Official Data package `CrossBorderIQ_Updated_2026-12-29_Updated.zip` | **Not verified**: not available to Backend A (section 2) |
 
 ## 2. Data package: pin and provenance
@@ -102,7 +103,7 @@ it makes the checksum test fail, as it should.
 | `CostQuote`, `Invoice` | `backend.cost_models` | **Yes** (data types) |
 | `load_canonical_pricing` | `backend.provider_configs` | Yes, read-only (provider list, tax rate) |
 | `get_canonical_provider` | `backend.provider_configs` | Yes, read-only (one provider by id) |
-| `SUPPORTED_CURRENCIES`, `PRICING_APPROVED_CURRENCIES` | `backend.provider_configs` | Yes, read-only constants |
+| `SUPPORTED_CURRENCIES`, `PRICING_ENABLED_CURRENCIES` | `backend.provider_configs` | Yes, read-only constants |
 | `get_provider_configs` + `compare_routes` | `backend.provider_configs`, `backend.cost_engine` | Lower level: prefer `quote_invoice_routes`, which calls them |
 | `convert_usd_fee`, `pricing_not_approved_message` | `backend.provider_configs` | Internal building blocks, not needed by Backend C |
 | Names starting with `_` | any | Internal |
@@ -183,7 +184,7 @@ def compare_routes(
   (unrounded, 50 significant digits); `fx_markup` and `percentage_fee` are
   copied unchanged; USD needs no conversion. Each config carries
   `provider_id`, which `compare_routes` copies into each `CostQuote`.
-- **Parameters:** `currency` in `PRICING_APPROVED_CURRENCIES`;
+- **Parameters:** `currency` in `PRICING_ENABLED_CURRENCIES` (USD, EUR, JPY);
   `usd_inr_rate` always; `invoice_inr_rate` for every currency except USD
   (for USD it may be omitted; if given it must equal `usd_inr_rate`).
 - **Returns:** `list[ProviderConfig]` in file order. Pass it to
@@ -191,12 +192,12 @@ def compare_routes(
   which returns
   `CostComparison(invoice_id, exchange_rate, currency, quotes: tuple[CostQuote, ...], cheapest_provider, most_expensive_provider)`
   ranked cheapest first (the two provider fields are names).
-- **Example:** `get_provider_configs("GBP", usd_inr_rate=Decimal("93.4958321626"), invoice_inr_rate=Decimal("119.4971150854"))[0]`
-  is `ProviderConfig(provider_name='Bank wire', fx_markup=Decimal('0.018'), fixed_fee=Decimal('11.7361618432…'), percentage_fee=Decimal('0.001'), intermediary_fee=Decimal('15.6482157909…'), fee_currency='GBP', provider_id='BANK')`.
+- **Example:** `get_provider_configs("JPY", usd_inr_rate=Decimal("93.4958321626"), invoice_inr_rate=Decimal("0.5750979376"))[0]`
+  is `ProviderConfig(provider_name='Bank wire', fx_markup=Decimal('0.018'), fixed_fee=Decimal('2438.6063…'), percentage_fee=Decimal('0.001'), intermediary_fee=Decimal('3251.4751…'), fee_currency='JPY', provider_id='BANK')`.
 - **Exceptions (all `ValueError`), checked in this order:**
   1. malformed code: `currency must be a three-letter uppercase currency code …`
   2. unsupported: `Unsupported currency 'CNY'. Supported currencies: USD, EUR, GBP, SGD, JPY, AED, AUD, CAD.`
-  3. **pricing not approved (AED, AUD, CAD), whatever rates are given:**
+  3. **pricing disabled (GBP, SGD, AED, AUD, CAD), whatever rates are given:**
      `AUD provider pricing is not approved: converting the USD fixed and intermediary fees into AUD awaits written Data-team approval. No fees or quotes are produced.`
   4. rate missing: `EUR/INR rate is missing (INR per 1 unit, as a Decimal).`
   5. rate invalid: zero, negative, NaN, Infinity (`… must be greater than zero …`,
@@ -219,7 +220,7 @@ def quote_invoice_routes(
 ```
 
 - **Parameters:** `invoice`: `Invoice(invoice_id: str, amount: Decimal, currency: str)`.
-  `inr_rates`: INR per 1 unit, for example `{"USD": Decimal("93.4958321626"), "GBP": Decimal("119.4971150854")}`;
+  `inr_rates`: INR per 1 unit, for example `{"USD": Decimal("93.4958321626"), "JPY": Decimal("0.5750979376")}`;
   USD is always needed (canonical fees are in USD), plus the invoice
   currency's rate, which is the `mid_market_rate`. Other entries are
   ignored. `pricing`: default `load_canonical_pricing()`.
@@ -232,7 +233,7 @@ def quote_invoice_routes(
   | Reason | When |
   |---|---|
   | `unsupported_currency` | Currency is not one of the eight supported |
-  | `pricing_not_approved` | AED, AUD or CAD, whatever rates are given |
+  | `pricing_not_approved` | GBP, SGD, AED, AUD or CAD (pricing disabled), whatever rates are given |
   | `missing_rate` | USD or invoice-currency rate absent or `None` |
   | `invalid_rate` | Rate zero, negative, NaN, Infinity or not a `Decimal` |
 
@@ -251,11 +252,13 @@ def available_currencies(inr_rates: Mapping[str, Decimal]) -> tuple[str, ...]
 ```
 
 - **Returns:** the currencies that `quote_invoice_routes` would quote with
-  these rates, in `SUPPORTED_CURRENCIES` order: pricing approved **and** a
+  these rates, in `SUPPORTED_CURRENCIES` order: pricing enabled **and** a
   valid USD rate **and** a valid rate for that currency. Empty if the USD
   rate is missing or invalid.
 - **Example:** with the `fx_latest.json` rates
-  (USD, GBP, SGD, JPY, AUD, CAD) it returns `("USD", "GBP", "SGD", "JPY")`.
+  (USD, GBP, SGD, JPY, AUD, CAD) it returns `("USD", "JPY")`. It cannot
+  tell whether a rate is approved or from the right observation date: the
+  caller must pass only such rates.
 - **Exceptions:** `ValueError` if `inr_rates` is not a mapping.
 - **Missing rate:** the currency is simply left out. It checks only the
   rates given; it never reads files or fills gaps.
@@ -313,43 +316,61 @@ Constants: `AVAILABLE = "available"`, `UNAVAILABLE = "unavailable"`,
 
 ## 6. Currency availability and pricing policy
 
-| Currency | Supported | Pricing | Rate in `fx_latest.json` (2026-12-28) | Quotable now |
-|---|---|---|---|---|
-| USD | Yes, no conversion | Approved (canonical USD fees) | Yes | **Yes** |
-| GBP, SGD | Yes | Approved | Yes | **Yes** |
-| JPY | Yes, rate per 1 yen | Approved | Yes | **Yes** |
-| EUR | Yes | Approved | **No** | **No**: `missing_rate` |
-| AED | Yes | **Awaiting Data approval** | **No** (no approved AED source) | **No**: `pricing_not_approved` |
-| AUD, CAD | Yes | **Awaiting Data approval** | Yes | **No**: `pricing_not_approved` |
+Four things are kept apart: what the code supports, what historical
+records are consistent with, what the Data team wrote as formula guidance,
+and what the Data team explicitly approved. **No explicit written Data-team
+pricing approval exists for any currency**: none was found in this
+repository, any of its branches, its pull-request discussions or the
+reference archive.
 
-- **Why USD, EUR, GBP, SGD, JPY are priced.** The Data team's own synthetic
-  payments (`07_synthetic_demo_data/payments.csv`) price exactly these five
-  currencies with this USD fee conversion: all 500 match Backend A's result
-  to the paisa (section 13). AED, AUD and CAD appear in no Data-priced
-  record, and written approval of their converted fees is not confirmed.
-- **An available FX rate does not establish approved pricing.** AUD and
-  CAD have rates and are still refused.
+| Currency | Supported | Historical consistency (reference archive) | Data-written formula guidance (reference archive) | Explicit Data approval | Pricing | Rate in `fx_latest.json` | Quotable now |
+|---|---|---|---|---|---|---|---|
+| USD | Yes, no conversion | 144/144 payments match | `providers.json` fees are in USD; the formula "equals your formula" for USD | **None recorded** | **Enabled**: preserves existing supported behaviour (project instruction) | Yes | **Yes** |
+| JPY | Yes, rate per 1 yen | 88/88 match | Named | **None recorded** | **Enabled**: preserves existing supported behaviour (project instruction) | Yes | **Yes** |
+| EUR | Yes | 108/108 match | Named | **None recorded** | **Enabled** (project decision); quotes need an approved, matching EUR rate | **No** | **No**: `missing_rate` |
+| GBP | Yes | 79/79 match | Named | **None recorded** | **Disabled** until explicit confirmation | Yes | **No**: `pricing_not_approved` |
+| SGD | Yes | 81/81 match | Named | **None recorded** | **Disabled** until explicit confirmation | Yes | **No**: `pricing_not_approved` |
+| AUD, CAD | Yes | No Data-priced records | Not mentioned | **None recorded** | **Disabled** until explicit written approval | Yes | **No**: `pricing_not_approved` |
+| AED | Yes | No Data-priced records | Not mentioned | **None recorded** | **Disabled** until explicit written approval | **No** (no approved source) | **No**: `pricing_not_approved` |
+
+- **Data-written formula guidance** is the reference archive's `README.md`,
+  section "Cost formula": *"For EUR, GBP, SGD or JPY use: Cost (INR) =
+  A\*r\*m + (1+t) \* ( r_usd\*(F + I) + r\*p\*A )"*. It describes the method; it
+  is not an approval record.
+- **Historical consistency** means the Data team's 500 synthetic demo
+  payments, priced with their own per-row rates, match Backend A's
+  calculation to the paisa (section 13). It shows the arithmetic agrees; it
+  is not approval.
+- **Enabled status is a project decision**, not Data approval: USD and JPY
+  keep their existing supported behaviour; EUR pricing is enabled, but EUR
+  is quotable only once the integration layer supplies an approved EUR rate
+  from the same ECB observation date as the snapshot.
+- **Both kinds of evidence come only from the unverified reference archive**
+  (section 2), not from the official package.
+- **An available FX rate does not make a currency quotable.** GBP, SGD, AUD
+  and CAD have rates and are still refused.
 - **EUR.** The snapshot has no `EUR_INR`. The package's EUR values
   (99.3505, ECB cached; 99.345469, ECB via Frankfurter) are both dated
-  2026-12-24 and must not be mixed with the 2026-12-28 snapshot. EUR becomes
-  quotable as soon as the integration layer passes a verified, approved EUR
-  rate from the same observation date; no code change is needed.
-- **Enabling AED, AUD or CAD** after written Data approval is a one-line
-  change to `PRICING_APPROVED_CURRENCIES` in `backend/provider_configs.py`
-  (plus tests and docs), made by Backend A; AED also needs an approved rate
-  source.
+  2026-12-24 and must not be mixed with the 2026-12-28 snapshot. The code
+  cannot see rate dates or approvals: it quotes EUR for any valid EUR rate
+  it is given, so supplying only an approved, matching rate is the
+  integration layer's responsibility.
+- **Enabling GBP, SGD, AED, AUD or CAD** after explicit Data-team
+  confirmation is a one-line change to `PRICING_ENABLED_CURRENCIES` in
+  `backend/provider_configs.py` (plus tests and docs), made by Backend A;
+  AED also needs an approved rate source.
 
 ## 7. Example responses
 
 Real `RouteQuotes.to_dict()` output with the shared snapshot `fx_latest.json`
-(USD 93.4958321626, GBP 119.4971150854, AUD 60.7802605943 INR per unit).
+(USD 93.4958321626, JPY 0.5750979376, GBP 119.4971150854 INR per unit).
 
-GBP 2,500 (available):
+JPY 400,000 (available):
 
 ```json
 {
   "invoice_id": "INV-2041",
-  "invoice_currency": "GBP",
+  "invoice_currency": "JPY",
   "status": "available",
   "unavailable_reason": null,
   "message": null,
@@ -359,87 +380,87 @@ GBP 2,500 (available):
     {
       "provider_id": "PROV_A",
       "provider_name": "Provider A",
-      "invoice_amount": "2500",
-      "invoice_currency": "GBP",
-      "mid_market_rate": "119.4971150854",
-      "fx_markup_cost_inr": "1792.46",
+      "invoice_amount": "400000",
+      "invoice_currency": "JPY",
+      "mid_market_rate": "0.5750979376",
+      "fx_markup_cost_inr": "1380.24",
       "fixed_fee_inr": "467.48",
-      "percentage_fee_inr": "1194.97",
+      "percentage_fee_inr": "920.16",
       "intermediary_fee_inr": "0.00",
-      "tax_amount_inr": "299.24",
-      "total_fee_cost_inr": "1961.69",
-      "total_additional_cost_inr": "3754.15",
-      "total_rupee_outlay": "302496.94",
-      "true_cost_percentage": "1.2566"
+      "tax_amount_inr": "249.77",
+      "total_fee_cost_inr": "1637.41",
+      "total_additional_cost_inr": "3017.65",
+      "total_rupee_outlay": "233056.82",
+      "true_cost_percentage": "1.3118"
     },
     {
       "provider_id": "PROV_B",
       "provider_name": "Provider B",
-      "invoice_amount": "2500",
-      "invoice_currency": "GBP",
-      "mid_market_rate": "119.4971150854",
-      "fx_markup_cost_inr": "4182.40",
+      "invoice_amount": "400000",
+      "invoice_currency": "JPY",
+      "mid_market_rate": "0.5750979376",
+      "fx_markup_cost_inr": "3220.55",
       "fixed_fee_inr": "0.00",
       "percentage_fee_inr": "0.00",
       "intermediary_fee_inr": "0.00",
       "tax_amount_inr": "0.00",
       "total_fee_cost_inr": "0.00",
-      "total_additional_cost_inr": "4182.40",
-      "total_rupee_outlay": "302925.19",
+      "total_additional_cost_inr": "3220.55",
+      "total_rupee_outlay": "233259.72",
       "true_cost_percentage": "1.4000"
     },
     {
       "provider_id": "PROV_C",
       "provider_name": "Provider C",
-      "invoice_amount": "2500",
-      "invoice_currency": "GBP",
-      "mid_market_rate": "119.4971150854",
-      "fx_markup_cost_inr": "1194.97",
+      "invoice_amount": "400000",
+      "invoice_currency": "JPY",
+      "mid_market_rate": "0.5750979376",
+      "fx_markup_cost_inr": "920.16",
       "fixed_fee_inr": "2804.87",
-      "percentage_fee_inr": "597.49",
+      "percentage_fee_inr": "460.08",
       "intermediary_fee_inr": "934.96",
-      "tax_amount_inr": "780.72",
-      "total_fee_cost_inr": "5118.04",
-      "total_additional_cost_inr": "6313.01",
-      "total_rupee_outlay": "305055.80",
-      "true_cost_percentage": "2.1132"
+      "tax_amount_inr": "755.98",
+      "total_fee_cost_inr": "4955.90",
+      "total_additional_cost_inr": "5876.05",
+      "total_rupee_outlay": "235915.23",
+      "true_cost_percentage": "2.5544"
     },
     {
       "provider_id": "BANK",
       "provider_name": "Bank wire",
-      "invoice_amount": "2500",
-      "invoice_currency": "GBP",
-      "mid_market_rate": "119.4971150854",
-      "fx_markup_cost_inr": "5377.37",
+      "invoice_amount": "400000",
+      "invoice_currency": "JPY",
+      "mid_market_rate": "0.5750979376",
+      "fx_markup_cost_inr": "4140.71",
       "fixed_fee_inr": "1402.44",
-      "percentage_fee_inr": "298.74",
+      "percentage_fee_inr": "230.04",
       "intermediary_fee_inr": "1869.92",
-      "tax_amount_inr": "642.80",
-      "total_fee_cost_inr": "4213.89",
-      "total_additional_cost_inr": "9591.26",
-      "total_rupee_outlay": "308334.05",
-      "true_cost_percentage": "3.2105"
+      "tax_amount_inr": "630.43",
+      "total_fee_cost_inr": "4132.82",
+      "total_additional_cost_inr": "8273.53",
+      "total_rupee_outlay": "238312.70",
+      "true_cost_percentage": "3.5966"
     }
   ]
 }
 ```
 
-AUD 2,500 (rate present, pricing not approved; AED and CAD give the same shape):
+GBP 2,500 (rate present, pricing disabled; SGD, AED, AUD and CAD give the same shape):
 
 ```json
 {
   "invoice_id": "INV-2042",
-  "invoice_currency": "AUD",
+  "invoice_currency": "GBP",
   "status": "unavailable",
   "unavailable_reason": "pricing_not_approved",
-  "message": "AUD provider pricing is not approved: converting the USD fixed and intermediary fees into AUD awaits written Data-team approval. No fees or quotes are produced.",
+  "message": "GBP provider pricing is not approved: converting the USD fixed and intermediary fees into GBP awaits written Data-team approval. No fees or quotes are produced.",
   "cheapest_provider_id": null,
   "most_expensive_provider_id": null,
   "quotes": []
 }
 ```
 
-EUR 2,500 (pricing approved, no rate in the snapshot):
+EUR 2,500 (pricing enabled, no rate in the snapshot):
 
 ```json
 {
@@ -478,7 +499,7 @@ def cost_comparison(invoice_data: dict[str, Any], inr_rates: dict[str, str]) -> 
     """Quote every provider for one invoice, as a JSON-safe dict.
 
     inr_rates: INR per 1 unit of each currency, as text, all from one
-    approved snapshot, e.g. {"USD": "93.4958321626", "GBP": "119.4971150854"}.
+    approved snapshot, e.g. {"USD": "93.4958321626", "JPY": "0.5750979376"}.
     Raises ValueError for a bad request (invalid invoice or rate text).
     """
     try:
@@ -516,7 +537,7 @@ def cost_comparison(invoice_data: dict[str, Any], inr_rates: dict[str, str]) -> 
    currency that has no approved rate in that snapshot; never fill it from
    a cached, fallback or older file.
 5. Pass `unavailable` results through explicitly with their
-   `unavailable_reason` and `message`. Never present EUR, AED, AUD or CAD
+   `unavailable_reason` and `message`. Never present EUR, GBP, SGD, AED, AUD or CAD
    as quotable while the result says `unavailable`; `available_currencies`
    gives the list to offer.
 6. Do not re-rank or re-round: quotes are already ranked by unrounded cost,
@@ -576,25 +597,30 @@ Computed on the **reference archive** (section 2), not the official package.
 
 Current availability with `fx_latest.json`:
 
-| Dataset | Rows | Quoted (4 providers) | EUR `missing_rate` | AED / AUD / CAD `pricing_not_approved` | Skipped |
+| Dataset | Rows | Quoted (USD, JPY) | EUR `missing_rate` | GBP / SGD / AED / AUD / CAD `pricing_not_approved` | Skipped |
 |---|---:|---:|---:|---:|---:|
-| `10_priority3_synthetic_data/priority3_invoices.csv` | 5,000 | 2,538 | 629 | 631 / 611 / 591 | 0 |
-| `07_synthetic_demo_data/invoices.csv` | 500 | 392 | 108 | 0 / 0 / 0 | 0 |
-| **Both** | **5,500** | **2,930** | **737** | **1,833** | **0** |
+| `10_priority3_synthetic_data/priority3_invoices.csv` | 5,000 | 1,191 | 629 | 672 / 675 / 631 / 611 / 591 | 0 |
+| `07_synthetic_demo_data/invoices.csv` | 500 | 232 | 108 | 79 / 81 / 0 / 0 / 0 | 0 |
+| **Both** | **5,500** | **1,423** | **737** | **3,340** | **0** |
 
 Historical calculation check (separate from availability): each of the 500
 demo payments carries its own historical USD and invoice-currency rates
 (USD 144, EUR 108, JPY 88, SGD 81, GBP 79). Priced with those per-row
 rates, all 500 match the Data team's FX cost, fees with GST, total cost and
-total debit to the paisa. This validates the arithmetic, not which rates are
-approved today.
+total debit to the paisa. GBP and SGD rows are priced through the
+conversion and engine directly, because `quote_invoice_routes` refuses
+them. This is historical consistency: it validates the arithmetic, and is
+neither Data-team approval nor a statement about which rates are approved
+today.
 
 ## 14. Open external dependencies
 
 | Dependency | Owner | Blocks |
 |---|---|---|
 | The official ZIP, so its SHA-256 can be verified and the dataset tests run on it | Data team | Official verification of every Data fact in this document |
-| Written approval of converted USD fees for AED, AUD, CAD | Data team | Quoting AED, AUD, CAD |
+| Explicit written pricing confirmation for GBP and SGD | Data team | Quoting GBP, SGD |
+| Explicit written approval of converted USD fees for AED, AUD, CAD | Data team | Quoting AED, AUD, CAD |
+| Explicit written pricing approval for USD, EUR, JPY (enabled today by project decision only) | Data team | Nothing in code; records the approval status |
 | A verified EUR rate with the same ECB observation date as the shared snapshot (and why `EUR_INR` is absent from it) | Data team / integration layer | Quoting EUR |
 | An approved AED/INR source and rate | Data team | Quoting AED (with the approval above) |
 | FX freshness policy (maximum age, update frequency, cache/fallback use) | Data team | Automatic acceptance or rejection of stale rates |

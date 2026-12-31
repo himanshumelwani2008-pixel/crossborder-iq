@@ -27,11 +27,12 @@ from typing import Any
 
 import pytest
 
-from backend.cost_engine import compare_routes
-from backend.cost_models import CostQuote, Invoice
+from backend.cost_engine import calculate_payment_cost, compare_routes
+from backend.cost_models import CostQuote, Invoice, ProviderConfig
 from backend.provider_configs import (
-    PRICING_APPROVED_CURRENCIES,
+    PRICING_ENABLED_CURRENCIES,
     SUPPORTED_CURRENCIES,
+    convert_usd_fee,
     get_provider_configs,
     load_canonical_pricing,
 )
@@ -70,18 +71,17 @@ RATES = {
     "JPY": Decimal("0.55"), "AED": Decimal("22.6"), "AUD": Decimal("54"), "CAD": Decimal("61"),
 }
 AMOUNTS = {c: Decimal("1000") for c in RATES} | {"JPY": Decimal("150000")}
-#: Currencies whose provider pricing is produced, and those awaiting
-#: written Data-team approval of the converted USD fees.
-PRICED = ("USD", "EUR", "GBP", "SGD", "JPY")
-PENDING = ("AED", "AUD", "CAD")
+#: Currencies whose provider pricing is produced (a project decision; no
+#: currency has explicit Data-team pricing approval), and those disabled
+#: until explicit written Data-team confirmation.
+ENABLED = ("USD", "EUR", "JPY")
+DISABLED = ("GBP", "SGD", "AED", "AUD", "CAD")
 #: Canonical identity, typed in from providers.json.
 IDS = {"Bank wire": "BANK", "Provider A": "PROV_A", "Provider B": "PROV_B", "Provider C": "PROV_C"}
 #: Expected ranking (provider_id, total additional cost INR), cheapest first.
 EXPECTED_RANKING = {
     "USD": [("PROV_B", "1162.00"), ("PROV_A", "1379.46"), ("PROV_C", "4445.48"), ("BANK", "5019.84")],
     "EUR": [("PROV_B", "1260.00"), ("PROV_A", "1454.50"), ("PROV_C", "4490.00"), ("BANK", "5154.10")],
-    "GBP": [("PROV_B", "1470.00"), ("PROV_A", "1615.30"), ("PROV_C", "4585.40"), ("BANK", "5441.80")],
-    "SGD": [("PROV_B", "868.00"), ("PROV_A", "1154.34"), ("PROV_C", "4311.92"), ("BANK", "4617.06")],
     "JPY": [("PROV_B", "1155.00"), ("PROV_A", "1374.10"), ("PROV_C", "4442.30"), ("BANK", "5010.25")],
 }
 
@@ -95,8 +95,9 @@ DATA_TEAM_FX_LATEST = {
     "SGD": Decimal("71.8582637489"), "JPY": Decimal("0.5750979376"),
     "AUD": Decimal("60.7802605943"), "CAD": Decimal("65.1559950395"),
 }
-#: Quotable with that snapshot: EUR has no rate; AED, AUD, CAD no approved pricing.
-CURRENT_AVAILABLE = ("USD", "GBP", "SGD", "JPY")
+#: Quotable with that snapshot: EUR has no rate; GBP, SGD, AED, AUD, CAD
+#: have pricing disabled.
+CURRENT_AVAILABLE = ("USD", "JPY")
 
 
 def not_approved_message(currency: str) -> str:
@@ -121,12 +122,12 @@ def quote(currency: str, rates: dict[str, Any] | None = None) -> RouteQuotes:
 
 
 class TestAvailableQuotes:
-    def test_eight_supported_five_priced(self) -> None:
+    def test_eight_supported_three_enabled(self) -> None:
         assert SUPPORTED_CURRENCIES == ("USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD")
-        assert PRICING_APPROVED_CURRENCIES == PRICED
-        assert set(EXPECTED_RANKING) == set(PRICED)
+        assert PRICING_ENABLED_CURRENCIES == ENABLED
+        assert set(EXPECTED_RANKING) == set(ENABLED)
 
-    @pytest.mark.parametrize("currency", PRICED)
+    @pytest.mark.parametrize("currency", ENABLED)
     def test_ranked_quotes_with_ids(self, currency: str) -> None:
         result = quote(currency)
         assert result.status == AVAILABLE
@@ -138,14 +139,14 @@ class TestAvailableQuotes:
         assert result.cheapest_provider_id == EXPECTED_RANKING[currency][0][0]
         assert result.most_expensive_provider_id == EXPECTED_RANKING[currency][-1][0]
 
-    @pytest.mark.parametrize("currency", PRICED)
+    @pytest.mark.parametrize("currency", ENABLED)
     def test_id_and_name_from_canonical_file(self, currency: str) -> None:
         for item in quote(currency).quotes:
             assert isinstance(item, ProviderQuote)
             assert IDS[item.provider_name] == item.provider_id
             assert item.provider_name == item.quote.provider_name
 
-    @pytest.mark.parametrize("currency", PRICED)
+    @pytest.mark.parametrize("currency", ENABLED)
     def test_every_cost_quote_carries_id_and_name(self, currency: str) -> None:
         quotes = [item.quote for item in quote(currency).quotes]
         assert len(quotes) == 4
@@ -154,7 +155,7 @@ class TestAvailableQuotes:
         )
         assert all(item.quote.provider_id == item.provider_id for item in quote(currency).quotes)
 
-    @pytest.mark.parametrize("currency", PRICED)
+    @pytest.mark.parametrize("currency", ENABLED)
     def test_same_quotes_as_engine(self, currency: str) -> None:
         """The layer only adds ids: quotes equal the engine's own result."""
         pricing = load_canonical_pricing()
@@ -174,9 +175,9 @@ class TestAvailableQuotes:
         assert quote("USD", {"USD": Decimal("83")}).status == AVAILABLE
 
     def test_other_rates_ignored(self) -> None:
-        assert quote("GBP", RATES | {"XYZ": "nonsense"}) == quote("GBP")
+        assert quote("JPY", RATES | {"XYZ": "nonsense"}) == quote("JPY")
 
-    @pytest.mark.parametrize("currency", ["GBP", "AED"])
+    @pytest.mark.parametrize("currency", ["JPY", "GBP"])
     def test_deterministic(self, currency: str) -> None:
         assert quote(currency) == quote(currency)
         assert quote(currency).to_dict() == quote(currency).to_dict()
@@ -187,10 +188,10 @@ class TestAvailableQuotes:
 
     def test_percentage_fee_and_markup_never_converted(self) -> None:
         """Only fixed and intermediary fees change with the invoice currency."""
-        bank = next(q.quote for q in quote("GBP").quotes if q.provider_id == "BANK")
-        assert bank.fx_markup_cost_inr == Decimal("1890.00")  # 1,000 × 105 × 0.018, markup as written
-        assert bank.percentage_fee_inr == Decimal("105.00")  # 0.001 × 1,000 × 105, percentage as written
-        assert bank.fixed_fee_inr == Decimal("1245.00")  # (15 × 83/105) × 105
+        bank = next(q.quote for q in quote("EUR").quotes if q.provider_id == "BANK")
+        assert bank.fx_markup_cost_inr == Decimal("1620.00")  # 1,000 × 90 × 0.018, markup as written
+        assert bank.percentage_fee_inr == Decimal("90.00")  # 0.001 × 1,000 × 90, percentage as written
+        assert bank.fixed_fee_inr == Decimal("1245.00")  # (15 × 83/90) × 90
 
     def test_result_is_immutable(self) -> None:
         with pytest.raises(FrozenInstanceError):
@@ -211,29 +212,29 @@ class TestUnavailable:
         assert result.message is not None and f"Unsupported currency '{currency}'" in result.message
         assert result.quotes == () and result.cheapest_provider_id is None
 
-    @pytest.mark.parametrize("currency", PRICED)
+    @pytest.mark.parametrize("currency", ENABLED)
     def test_missing_usd_rate(self, currency: str) -> None:
         rates = {k: v for k, v in RATES.items() if k != "USD"}
         result = quote(currency, rates)
         assert (result.status, result.unavailable_reason) == (UNAVAILABLE, MISSING_RATE)
         assert result.message is not None and result.message.startswith("USD/INR rate is missing")
 
-    @pytest.mark.parametrize("currency", PRICED[1:])
+    @pytest.mark.parametrize("currency", ENABLED[1:])
     def test_missing_invoice_rate(self, currency: str) -> None:
         result = quote(currency, {"USD": Decimal("83")})
         assert (result.status, result.unavailable_reason) == (UNAVAILABLE, MISSING_RATE)
         assert result.message is not None and result.message.startswith(f"{currency}/INR rate is missing")
 
     def test_none_counts_as_missing(self) -> None:
-        assert quote("GBP", RATES | {"GBP": None}).unavailable_reason == MISSING_RATE
+        assert quote("JPY", RATES | {"JPY": None}).unavailable_reason == MISSING_RATE
 
     @pytest.mark.parametrize(
         "bad", [Decimal("0"), Decimal("-1"), Decimal("-0"), Decimal("NaN"), Decimal("sNaN"),
                 Decimal("Infinity"), 22.6, 22, "22.6", True],
     )
-    @pytest.mark.parametrize("which", ["USD", "GBP"])
+    @pytest.mark.parametrize("which", ["USD", "JPY"])
     def test_invalid_rate(self, bad: Any, which: str) -> None:
-        result = quote("GBP", RATES | {which: bad})
+        result = quote("JPY", RATES | {which: bad})
         assert (result.status, result.unavailable_reason) == (UNAVAILABLE, INVALID_RATE)
         assert result.message is not None and result.message.startswith(f"{which}/INR rate must be")
 
@@ -253,14 +254,14 @@ class TestUnavailable:
 
 
 class TestPricingNotApproved:
-    """AED, AUD, CAD: supported by the conversion, pricing awaits Data approval."""
+    """GBP, SGD, AED, AUD, CAD: supported by the conversion, pricing disabled until Data confirms."""
 
     @pytest.mark.parametrize(
         "rates",
-        [RATES, {"USD": Decimal("83")}, {}, RATES | {"USD": Decimal("0")}, RATES | {"AED": "x", "AUD": "x", "CAD": "x"}],
+        [RATES, {"USD": Decimal("83")}, {}, RATES | {"USD": Decimal("0")}, RATES | {c: "x" for c in DISABLED}],
         ids=["all-rates", "usd-only", "no-rates", "bad-usd", "bad-invoice-rate"],
     )
-    @pytest.mark.parametrize("currency", PENDING)
+    @pytest.mark.parametrize("currency", DISABLED)
     def test_unavailable_whatever_the_rates(self, currency: str, rates: dict[str, Any]) -> None:
         result = quote(currency, rates)
         assert (result.status, result.unavailable_reason) == (UNAVAILABLE, PRICING_NOT_APPROVED)
@@ -268,16 +269,17 @@ class TestPricingNotApproved:
         assert result.quotes == ()
         assert result.cheapest_provider_id is None and result.most_expensive_provider_id is None
 
-    @pytest.mark.parametrize("currency", PENDING)
+    @pytest.mark.parametrize("currency", DISABLED)
     def test_never_listed_as_available(self, currency: str) -> None:
         assert currency in SUPPORTED_CURRENCIES
         assert currency not in available_currencies(RATES)
         assert currency not in available_currencies(DATA_TEAM_FX_LATEST)
 
-    def test_to_dict(self) -> None:
-        data = quote("AUD").to_dict()
+    @pytest.mark.parametrize("currency", ["GBP", "AUD"])
+    def test_to_dict(self, currency: str) -> None:
+        data = quote(currency).to_dict()
         assert (data["status"], data["unavailable_reason"]) == ("unavailable", "pricing_not_approved")
-        assert data["quotes"] == [] and data["message"] == not_approved_message("AUD")
+        assert data["quotes"] == [] and data["message"] == not_approved_message(currency)
         json.dumps(data)
 
     def test_unsupported_reported_before_approval(self) -> None:
@@ -345,7 +347,7 @@ class TestApiContract:
         assert data["most_expensive_provider_id"] == "BANK"
 
     def test_every_provider_once(self) -> None:
-        for currency in PRICED:
+        for currency in ENABLED:
             data = quote(currency).to_dict()
             assert sorted(q["provider_id"] for q in data["quotes"]) == sorted(IDS.values())  # type: ignore[union-attr]
 
@@ -365,6 +367,8 @@ class TestApiContract:
         assert jpy["quotes"][-1]["total_additional_cost_inr"] == "5010.25"
         aed = compare({"invoice_id": "INV-11", "amount": "1000", "currency": "AED"}, {"USD": "83", "AED": "22.6"})
         assert aed["status"] == "unavailable" and aed["unavailable_reason"] == "pricing_not_approved"
+        gbp = compare({"invoice_id": "INV-14", "amount": "1000", "currency": "GBP"}, {"USD": "83", "GBP": "105"})
+        assert gbp["status"] == "unavailable" and gbp["unavailable_reason"] == "pricing_not_approved"
         eur = compare({"invoice_id": "INV-13", "amount": "1000", "currency": "EUR"}, {"USD": "83"})
         assert eur["status"] == "unavailable" and eur["unavailable_reason"] == "missing_rate"
         cny = compare({"invoice_id": "INV-12", "amount": "1", "currency": "CNY"}, {"USD": "83", "CNY": "11.5"})
@@ -396,13 +400,12 @@ class TestAvailability:
 
     def test_current_snapshot_unavailable_set(self) -> None:
         unavailable = set(SUPPORTED_CURRENCIES) - set(available_currencies(DATA_TEAM_FX_LATEST))
-        assert unavailable == {"EUR", "AED", "AUD", "CAD"}
+        assert unavailable == {"EUR", "GBP", "SGD", "AED", "AUD", "CAD"}
         reasons = {
             c: quote_invoice_routes(Invoice(f"INV-{c}", Decimal("2500"), c), DATA_TEAM_FX_LATEST).unavailable_reason
             for c in sorted(unavailable)
         }
-        assert reasons == {"AED": PRICING_NOT_APPROVED, "AUD": PRICING_NOT_APPROVED,
-                           "CAD": PRICING_NOT_APPROVED, "EUR": MISSING_RATE}
+        assert reasons == {c: PRICING_NOT_APPROVED for c in DISABLED} | {"EUR": MISSING_RATE}
 
     def test_eur_unavailable_without_approved_rate(self) -> None:
         """Regression: no EUR rate in the snapshot means no quote, never a guessed or cached rate."""
@@ -419,42 +422,46 @@ class TestAvailability:
         assert result.status == AVAILABLE and len(result.quotes) == 4
         assert all(q.quote.mid_market_rate == Decimal("90") for q in result.quotes)
 
-    @pytest.mark.parametrize(("currency", "rate"), [("AED", "22.6"), ("AUD", "60.7802605943"), ("CAD", "65.1559950395")])
-    def test_pending_pricing_not_quotable_even_with_rate(self, currency: str, rate: str) -> None:
+    @pytest.mark.parametrize(
+        ("currency", "rate"),
+        [("GBP", "119.4971150854"), ("SGD", "71.8582637489"), ("AED", "22.6"),
+         ("AUD", "60.7802605943"), ("CAD", "65.1559950395")],
+    )
+    def test_disabled_pricing_not_quotable_even_with_rate(self, currency: str, rate: str) -> None:
         rates = DATA_TEAM_FX_LATEST | {currency: Decimal(rate)}
         assert currency not in available_currencies(rates)
         result = quote_invoice_routes(Invoice("X", Decimal("1000"), currency), rates)
         assert (result.status, result.unavailable_reason) == (UNAVAILABLE, PRICING_NOT_APPROVED)
 
     @pytest.mark.parametrize("bad", [Decimal("0"), Decimal("-90"), Decimal("NaN"), 90.0, "90"])
-    @pytest.mark.parametrize("currency", ["EUR", "GBP"])
+    @pytest.mark.parametrize("currency", ["EUR", "JPY"])
     def test_invalid_supplied_rate_still_unavailable(self, currency: str, bad: Any) -> None:
         rates = DATA_TEAM_FX_LATEST | {currency: bad}
         assert currency not in available_currencies(rates)
         assert quote_invoice_routes(Invoice("X", Decimal("1000"), currency), rates).unavailable_reason == INVALID_RATE
 
     def test_fee_conversion_with_current_snapshot(self) -> None:
-        """USD 15 / USD 20 Bank wire fees, converted to GBP, still cost USD 15 / USD 20 in INR."""
+        """USD 15 / USD 20 Bank wire fees, converted to JPY, still cost USD 15 / USD 20 in INR."""
         bank = next(q for q in quote_invoice_routes(
-            Invoice("X", Decimal("1000"), "GBP"), DATA_TEAM_FX_LATEST).quotes if q.provider_id == "BANK")
+            Invoice("X", Decimal("150000"), "JPY"), DATA_TEAM_FX_LATEST).quotes if q.provider_id == "BANK")
         usd = Decimal("93.4958321626")
         assert bank.provider_name == "Bank wire"
         assert bank.quote.fixed_fee_inr == (15 * usd).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         assert bank.quote.intermediary_fee_inr == (20 * usd).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-    def test_all_rates_give_only_priced_currencies(self) -> None:
-        assert available_currencies(RATES) == PRICED
+    def test_all_rates_give_only_enabled_currencies(self) -> None:
+        assert available_currencies(RATES) == ENABLED
 
     @pytest.mark.parametrize("usd", [None, Decimal("0"), Decimal("NaN"), 83.0])
     def test_nothing_available_without_valid_usd_rate(self, usd: Any) -> None:
         assert available_currencies(RATES | {"USD": usd}) == ()
 
     def test_invalid_rate_excludes_currency(self) -> None:
-        assert "SGD" not in available_currencies(RATES | {"SGD": Decimal("-62")})
+        assert "EUR" not in available_currencies(RATES | {"EUR": Decimal("-90")})
         assert "JPY" not in available_currencies(RATES | {"JPY": "0.55"})
 
     def test_unsupported_codes_never_listed(self) -> None:
-        assert available_currencies(RATES | {"CNY": Decimal("11.5")}) == PRICED
+        assert available_currencies(RATES | {"CNY": Decimal("11.5")}) == ENABLED
 
     def test_rates_must_be_mapping(self) -> None:
         with pytest.raises(ValueError, match="inr_rates must be a mapping"):
@@ -474,25 +481,25 @@ class TestDocumentedResponses:
         return [json.loads(block) for block in re.findall(r"```json\n(.*?)```", section, re.S)]
 
     def test_doc_examples_are_real_output(self) -> None:
-        gbp, aud, eur = self.json_blocks()
-        rates = {"USD": DATA_TEAM_FX_LATEST["USD"], "GBP": DATA_TEAM_FX_LATEST["GBP"]}
-        assert gbp == quote_invoice_routes(Invoice("INV-2041", Decimal("2500"), "GBP"), rates).to_dict()
-        for example, currency, invoice_id in ((aud, "AUD", "INV-2042"), (eur, "EUR", "INV-2043")):
+        jpy, gbp, eur = self.json_blocks()
+        rates = {"USD": DATA_TEAM_FX_LATEST["USD"], "JPY": DATA_TEAM_FX_LATEST["JPY"]}
+        assert jpy == quote_invoice_routes(Invoice("INV-2041", Decimal("400000"), "JPY"), rates).to_dict()
+        for example, currency, invoice_id in ((gbp, "GBP", "INV-2042"), (eur, "EUR", "INV-2043")):
             assert example == quote_invoice_routes(
                 Invoice(invoice_id, Decimal("2500"), currency), DATA_TEAM_FX_LATEST
             ).to_dict()
-        assert [(q["provider_id"], q["provider_name"]) for q in gbp["quotes"]] == [
-            ("PROV_A", "Provider A"), ("PROV_B", "Provider B"), ("PROV_C", "Provider C"), ("BANK", "Bank wire"),
-        ]
-        assert (aud["unavailable_reason"], eur["unavailable_reason"]) == ("pricing_not_approved", "missing_rate")
+        assert sorted((q["provider_id"], q["provider_name"]) for q in jpy["quotes"]) == sorted(
+            (pid, name) for name, pid in IDS.items()
+        )
+        assert (gbp["unavailable_reason"], eur["unavailable_reason"]) == ("pricing_not_approved", "missing_rate")
 
-    def test_doc_gbp_totals_by_data_team_formula(self) -> None:
+    def test_doc_jpy_totals_by_data_team_formula(self) -> None:
         """Cost = A·r·m + (1+t)·(r_usd·(F+I) + r·p·A), exact fractions, typed-in fees."""
-        gbp, _, _ = self.json_blocks()
-        A, r, ru, t = Fraction(2500), Fraction("119.4971150854"), Fraction("93.4958321626"), Fraction("0.18")
+        jpy, _, _ = self.json_blocks()
+        A, r, ru, t = Fraction(400000), Fraction("0.5750979376"), Fraction("93.4958321626"), Fraction("0.18")
         fees = {"BANK": ("0.018", "15", "0.001", "20"), "PROV_A": ("0.006", "5", "0.004", "0"),
                 "PROV_B": ("0.014", "0", "0", "0"), "PROV_C": ("0.004", "30", "0.002", "10")}
-        for q in gbp["quotes"]:
+        for q in jpy["quotes"]:
             m, f, p, i = map(Fraction, fees[q["provider_id"]])
             cost = A * r * m + (1 + t) * (ru * (f + i) + r * p * A)
             expected = (Decimal(cost.numerator) / Decimal(cost.denominator)).quantize(
@@ -612,8 +619,8 @@ class TestDataTeamDatasets:
     def test_every_invoice_accounted_for_current_snapshot(self) -> None:
         """Quote all 5,500 invoices with the current integration snapshot (fx_latest.json).
 
-        EUR has no rate there (missing_rate); AED, AUD and CAD have no
-        approved pricing (pricing_not_approved). Every other invoice must get
+        EUR has no rate there (missing_rate); GBP, SGD, AED, AUD and CAD have
+        pricing disabled (pricing_not_approved). Every other invoice must get
         four quotes. No row may be skipped.
         """
         data = json.loads(FX_LATEST.read_text(encoding="utf-8"), parse_float=Decimal)
@@ -622,8 +629,8 @@ class TestDataTeamDatasets:
         totals: Counter[str] = Counter()
         for path, expected, quoted in (
             (P3_INVOICES, {"GBP": 672, "SGD": 675, "AED": 631, "EUR": 629, "USD": 613,
-                           "AUD": 611, "CAD": 591, "JPY": 578}, 2538),
-            (DEMO_INVOICES, {"USD": 144, "EUR": 108, "JPY": 88, "SGD": 81, "GBP": 79}, 392),
+                           "AUD": 611, "CAD": 591, "JPY": 578}, 1191),
+            (DEMO_INVOICES, {"USD": 144, "EUR": 108, "JPY": 88, "SGD": 81, "GBP": 79}, 232),
         ):
             rows = read_csv(path)
             assert Counter(r["currency"] for r in rows) == expected
@@ -641,11 +648,11 @@ class TestDataTeamDatasets:
             assert sum(outcome.values()) == len(rows)  # no row skipped
             assert outcome == Counter({
                 (c, "unavailable:missing_rate" if c == "EUR"
-                 else "unavailable:pricing_not_approved" if c in PENDING else "available"): n
+                 else "unavailable:pricing_not_approved" if c in DISABLED else "available"): n
                 for c, n in expected.items()
             })
             assert sum(n for (c, k), n in outcome.items() if k == "available") == quoted
-        assert totals == Counter({AVAILABLE: 2930, UNAVAILABLE: 2570})
+        assert totals == Counter({AVAILABLE: 1423, UNAVAILABLE: 4077})
 
     def test_priority3_provider_mapping_not_demonstrated(self) -> None:
         """Priority 3 uses the same four id strings, but not providers.json pricing.
@@ -674,19 +681,33 @@ class TestDataTeamDatasets:
         """Historical calculation check, separate from current availability.
 
         All 500 demo payments, each priced with the historical USD and
-        invoice-currency rates stored on its own row (EUR included), match
-        the Data team's costs to the paisa. These per-row rates say nothing
-        about which rates are approved for new quotes today.
+        invoice-currency rates stored on its own row, match the Data team's
+        costs to the paisa. This is historical consistency only: it is not
+        Data-team approval, and the per-row rates say nothing about which
+        rates are approved today. Every row (GBP and SGD included, whose
+        pricing is disabled) is priced with ``convert_usd_fee`` and the
+        engine; for enabled currencies ``quote_invoice_routes`` must give the
+        identical quote, and for disabled ones it must refuse.
         """
         pricing = load_canonical_pricing()
         rows = read_csv(DEMO_PAYMENTS)
         assert len(rows) == 500
+        assert Counter(r["currency"] for r in rows) == Counter({"USD": 144, "EUR": 108, "JPY": 88, "SGD": 81, "GBP": 79})
         for row in rows:
-            rates = {"USD": Decimal(row["usd_inr_rate"]), row["currency"]: Decimal(row["mid_market_rate"])}
-            result = quote_invoice_routes(
-                Invoice(row["payment_id"], Decimal(row["amount"]), row["currency"]), rates, pricing=pricing
+            usd_rate, rate = Decimal(row["usd_inr_rate"]), Decimal(row["mid_market_rate"])
+            p = next(c for c in pricing.providers if c.provider_id == row["provider_id"])
+            convert = (lambda fee: fee) if row["currency"] == "USD" else (lambda fee: convert_usd_fee(fee, usd_rate, rate))
+            config = ProviderConfig(
+                p.provider_name, p.fx_markup, convert(p.fixed_fee_usd), p.percentage_fee,
+                convert(p.intermediary_fee_usd), row["currency"], p.provider_id,
             )
-            chosen = next(q.quote for q in result.quotes if q.provider_id == row["provider_id"])
+            invoice = Invoice(row["payment_id"], Decimal(row["amount"]), row["currency"])
+            chosen = calculate_payment_cost(invoice, config, rate, pricing.tax_rate)
+            result = quote_invoice_routes(invoice, {"USD": usd_rate, row["currency"]: rate}, pricing=pricing)
+            if row["currency"] in ENABLED:
+                assert next(q.quote for q in result.quotes if q.provider_id == row["provider_id"]) == chosen
+            else:
+                assert result.unavailable_reason == PRICING_NOT_APPROVED
             assert chosen.fx_markup_cost_inr == Decimal(row["fx_markup_cost_inr"]), row["payment_id"]
             assert chosen.total_fee_cost_inr == Decimal(row["fees_incl_gst_inr"]), row["payment_id"]
             assert chosen.total_additional_cost_inr == Decimal(row["total_cost_inr"]), row["payment_id"]

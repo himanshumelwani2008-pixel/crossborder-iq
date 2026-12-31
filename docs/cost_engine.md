@@ -163,9 +163,10 @@ tax_rate = Decimal("0.18")        # 18%
 
 The provider list and the rate are **inputs**: the engine contains no
 provider prices and fetches no exchange rates. Provider configurations for
-USD, EUR, GBP, SGD and JPY invoices come from the canonical pricing file through
-`backend/provider_configs.py` (section 18); AED, AUD and CAD are supported
-by the conversion but their pricing awaits Data-team approval.
+USD, EUR and JPY invoices come from the canonical pricing file through
+`backend/provider_configs.py` (section 18); GBP, SGD, AED, AUD and CAD are
+supported by the conversion but their pricing is disabled until explicit
+Data-team confirmation.
 
 ## 10. Output format
 
@@ -355,9 +356,10 @@ calculates rather than assuming.
 - **Same-currency fees.** `F` and `I` must be in the invoice currency.
   Fees in another currency (for example a USD fee on a EUR invoice) are
   rejected rather than converted.
-- **Canonical fees are in USD.** For EUR, GBP, SGD and JPY invoices the fixed
+- **Canonical fees are in USD.** For EUR and JPY invoices the fixed
   and intermediary fees are converted from USD with the supplied rates
-  (section 18); AED, AUD and CAD await Data approval of that conversion. Providers that really charge in the local currency would need
+  (section 18); for GBP, SGD, AED, AUD and CAD that conversion is disabled
+  until explicit Data-team confirmation. Providers that really charge in the local currency would need
   currency-specific prices in the canonical file.
 - **One flat tax rate** on all service fees, supplied by the caller. Real
   Indian GST and TCS rules on foreign remittances are more complex and are
@@ -397,20 +399,28 @@ A currency can be quoted only if all three hold:
 
 - **Supported:** the conversion logic handles it (`SUPPORTED_CURRENCIES`:
   USD, EUR, GBP, SGD, JPY, AED, AUD, CAD).
-- **Pricing approved** (`PRICING_APPROVED_CURRENCIES`: USD, EUR, GBP, SGD,
-  JPY). **AED, AUD and CAD await written Data-team approval** of the
-  converted USD fees, so `get_provider_configs` refuses them and
-  `quote_invoice_routes` returns `pricing_not_approved`.
+- **Pricing enabled** (`PRICING_ENABLED_CURRENCIES`: USD, EUR, JPY). This
+  is a project decision, **not Data-team approval**: no currency has
+  explicit written Data-team pricing approval. USD and JPY keep their
+  existing supported behaviour; EUR pricing is enabled, but EUR quotes need
+  an approved, matching EUR rate. **GBP, SGD, AED, AUD and CAD are
+  disabled** until explicit written Data-team confirmation, so
+  `get_provider_configs` refuses them and `quote_invoice_routes` returns
+  `pricing_not_approved`.
 - **Rate available:** an approved, valid rate is supplied. With the shared
   snapshot `12_live_data/fx_latest.json` (2026-12-28) EUR has none.
 
-| Currency | Supported | Pricing | Rate in `fx_latest.json` | Quotable now |
-|---|---|---|---|---|
-| USD | Yes (no conversion) | Approved | Yes | **Yes** |
-| GBP, SGD, JPY | Yes | Approved | Yes | **Yes** |
-| EUR | Yes | Approved | **No** | **No**: `missing_rate` |
-| AUD, CAD | Yes | **Awaiting Data approval** | Yes | **No**: `pricing_not_approved` |
-| AED | Yes | **Awaiting Data approval** | **No** | **No**: `pricing_not_approved` |
+| Currency | Supported | Explicit Data approval | Pricing | Rate in `fx_latest.json` | Quotable now |
+|---|---|---|---|---|---|
+| USD, JPY | Yes (USD no conversion; JPY per 1 yen) | None recorded | **Enabled** (existing behaviour preserved) | Yes | **Yes** |
+| EUR | Yes | None recorded | **Enabled** (project decision) | **No** | **No**: `missing_rate` |
+| GBP, SGD, AUD, CAD | Yes | None recorded | **Disabled** | Yes | **No**: `pricing_not_approved` |
+| AED | Yes | None recorded | **Disabled** | **No** | **No**: `pricing_not_approved` |
+
+Historical consistency and the Data team's written formula guidance are
+described below and in
+[backend_c_integration.md](backend_c_integration.md), section 6; neither is
+an approval.
 
 ### Canonical pricing: one source of truth
 
@@ -503,31 +513,38 @@ is `15 × 83 / 90 = EUR 13.8333…`, which the engine turns back into
 - **Rates required:**
   - USD invoice: `usd_inr_rate` only. `invoice_inr_rate` may be left out;
     if given it must equal `usd_inr_rate`.
-  - EUR, GBP, SGD or JPY: `usd_inr_rate` and `invoice_inr_rate` (INR per
-    1 EUR, GBP, SGD or yen).
-  - AED, AUD, CAD: refused before any rate is checked (pricing not
-    approved).
+  - EUR or JPY: `usd_inr_rate` and `invoice_inr_rate` (INR per 1 EUR or
+    per 1 yen).
+  - GBP, SGD, AED, AUD, CAD: refused before any rate is checked (pricing
+    disabled).
 - **JPY:** the rate is INR per **1 yen** (about 0.57), not per 100 yen. A
   per-100-yen figure (about 57) would be accepted as a valid number and give
   fees 100 times too small, so the integration layer must pass per-unit
   rates, as the Data team's files do. Example: USD 15 at ₹83/USD and
   ₹0.55/JPY is `15 × 83 / 0.55 = ¥2,263.6363…`, which costs ₹1,245.00.
-- **Same as the Data team's formula.** Their pack (`crossborder-iq-data/README.md`,
-  "Cost formula") gives `Cost = A·r·m + (1+t)·(r_usd·(F + I) + r·p·A)` for
-  EUR, GBP, SGD and JPY. Converting F and I to `F·r_usd/r` and multiplying
-  by `r` in the engine gives exactly that. Checked on all 500 of their
-  synthetic payments (USD 144, EUR 108, JPY 88, SGD 81, GBP 79) with their
-  own per-row rates: every one matches their FX cost, fees with GST, total
-  cost and total debit to the paisa. Eight rows are kept as fixed tests, and
-  the full 500-row check runs whenever the Data team's folder is present.
-- **AED, AUD and CAD: pricing awaits written Data-team approval.** The
-  Data team's priced records cover only USD, EUR, GBP, SGD and JPY, and the
-  latest Data status does not confirm approval of converting the USD fixed
-  and intermediary fees into AED, AUD or CAD. So no AED, AUD or CAD pricing
-  is produced, even where an FX rate exists (AUD and CAD are in
-  `fx_latest.json`): an available rate does not establish approved
-  pricing. The conversion itself is supported and tested, and enabling a
-  currency after approval is a change to `PRICING_APPROVED_CURRENCIES`
+- **Same as the Data team's formula guidance.** Their pack's `README.md`
+  ("Cost formula", seen only in the unverified reference archive) says
+  "For EUR, GBP, SGD or JPY use" `Cost = A·r·m + (1+t)·(r_usd·(F + I) + r·p·A)`.
+  Converting F and I to `F·r_usd/r` and multiplying by `r` in the engine
+  gives exactly that. This is written guidance on the method, **not an
+  approval** of pricing for those currencies.
+- **Historical consistency, not approval.** All 500 of their synthetic
+  payments (USD 144, EUR 108, JPY 88, SGD 81, GBP 79), priced with their
+  own per-row rates, match their FX cost, fees with GST, total cost and
+  total debit to the paisa (GBP and SGD through the conversion and engine
+  directly, since they are disabled). Eight rows are kept as fixed tests,
+  and the full 500-row check runs whenever the Data files are present.
+- **GBP and SGD: pricing disabled until explicit Data-team confirmation**,
+  despite the guidance and the matching history above, because neither is
+  an explicit approval.
+- **AED, AUD and CAD: pricing disabled until explicit written Data-team
+  approval.** They appear in no Data-priced record and in no Data formula
+  guidance, and the latest Data status does not confirm approval of
+  converting the USD fixed and intermediary fees into them. So no AED, AUD
+  or CAD pricing is produced, even where an FX rate exists (AUD and CAD are
+  in `fx_latest.json`): an available rate does not make a currency
+  quotable. The conversion itself is supported and tested, and enabling a
+  currency after confirmation is a change to `PRICING_ENABLED_CURRENCIES`
   only. Even then the prices would be synthetic demonstration values, not
   real-world provider prices (the file itself says *"Made-up providers. Not
   real companies or real prices."*).
@@ -625,12 +642,12 @@ existing readers still work.
 Illustrative rates (test fixtures, **not live rates**), INR per 1 unit:
 USD 83, EUR 90, GBP 105, SGD 62, JPY 0.55, AED 22.6, AUD 54, CAD 61. These
 show the arithmetic only. The EUR column is **hypothetical** (no approved
-EUR rate today), and the AED, AUD and CAD columns are **hypothetical**
-twice over: their pricing awaits Data approval, so the code refuses to
-produce them; they show what the conversion would give once approved.
+EUR rate today), and the GBP, SGD, AED, AUD and CAD columns are
+**hypothetical**: their pricing is disabled, so the code refuses to produce
+them; they show what the conversion would give once enabled.
 Total additional cost in INR:
 
-| Provider | USD | EUR (hypothetical) | GBP | SGD | JPY (¥150,000) | AED (hypothetical) | AUD (hypothetical) | CAD (hypothetical) |
+| Provider | USD | EUR (hypothetical) | GBP (hypothetical) | SGD (hypothetical) | JPY (¥150,000) | AED (hypothetical) | AUD (hypothetical) | CAD (hypothetical) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Provider B (`PROV_B`) | 1,162.00 | 1,260.00 | 1,470.00 | 868.00 | 1,155.00 | 316.40 | 756.00 | 854.00 |
 | Provider A (`PROV_A`) | 1,379.46 | 1,454.50 | 1,615.30 | 1,154.34 | 1,374.10 | 731.97 | 1,068.58 | 1,143.62 |
@@ -674,8 +691,8 @@ intermediary):
 total_additional_cost_inr`, rounded to 2 places with `ROUND_HALF_UP`. All
 32 provider-and-currency results (8 currencies × 4 providers) are checked in
 `tests/test_provider_configs.py` against values worked out separately with
-exact fractions (AED, AUD and CAD through `convert_usd_fee` directly, as
-`get_provider_configs` refuses them).
+exact fractions (GBP, SGD, AED, AUD and CAD through `convert_usd_fee`
+directly, as `get_provider_configs` refuses them).
 
 The Backend C integration example is in
 [backend_c_integration.md](backend_c_integration.md), section 9.

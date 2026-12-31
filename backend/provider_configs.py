@@ -24,14 +24,16 @@ amounts, and are passed through unchanged. USD invoices need no conversion.
 Converted fees are not rounded (50 significant digits); the cost engine
 rounds each INR result once, as usual.
 
-**Supported is not the same as priced.** ``SUPPORTED_CURRENCIES`` lists
+**Supported is not the same as enabled.** ``SUPPORTED_CURRENCIES`` lists
 the currencies the conversion handles (eight). Provider pricing is produced
-only for ``PRICING_APPROVED_CURRENCIES``: USD, EUR, GBP, SGD and JPY, the
-currencies the Data team's own synthetic payments price with this exact
-conversion. For AED, AUD and CAD, converting the USD fees is awaiting
-written Data-team approval, so ``get_provider_configs`` refuses them with a
-``ValueError`` instead of returning unapproved prices. Approval is recorded
-by changing that constant in code, nowhere else.
+only for ``PRICING_ENABLED_CURRENCIES``: USD, EUR and JPY. No currency has
+explicit written Data-team pricing approval; these three are enabled by
+project decision (USD and JPY to preserve existing supported behaviour; EUR
+pricing enabled, with EUR quotes still gated on an approved, matching EUR
+rate supplied by the caller). GBP, SGD, AED, AUD and CAD are disabled until
+explicit written Data-team confirmation, so ``get_provider_configs`` refuses
+them with a ``ValueError`` instead of returning unconfirmed prices. Enabling
+a currency is a change to that constant in code, nowhere else.
 
 **Ownership.** The Data team owns provider identity (``provider_id``,
 ``name``) and the seed records; Backend A owns the pricing logic and the
@@ -65,7 +67,7 @@ from backend.cost_models import ProviderConfig
 __all__ = [
     "DEFAULT_PROVIDERS_PATH",
     "SUPPORTED_CURRENCIES",
-    "PRICING_APPROVED_CURRENCIES",
+    "PRICING_ENABLED_CURRENCIES",
     "CANONICAL_FEE_CURRENCY",
     "CanonicalProvider",
     "CanonicalPricing",
@@ -89,12 +91,13 @@ SUPPORTED_CURRENCIES: tuple[str, ...] = (
     "USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD",
 )
 
-#: Invoice currencies whose provider pricing may be produced. The Data
-#: team's own synthetic payments (07_synthetic_demo_data/payments.csv) price
-#: USD, EUR, GBP, SGD and JPY with exactly this USD fee conversion. AED, AUD
-#: and CAD are supported by the conversion but await written Data-team
-#: approval of the converted fees; add a code here only after that approval.
-PRICING_APPROVED_CURRENCIES: tuple[str, ...] = ("USD", "EUR", "GBP", "SGD", "JPY")
+#: Invoice currencies whose provider pricing is produced. This is a project
+#: decision, not a record of Data-team approval: no currency has explicit
+#: written Data-team pricing approval. USD and JPY preserve existing
+#: supported behaviour; EUR pricing is enabled but needs an approved,
+#: matching EUR rate from the caller. GBP, SGD, AED, AUD and CAD are disabled
+#: until explicit written Data-team confirmation; add a code here only then.
+PRICING_ENABLED_CURRENCIES: tuple[str, ...] = ("USD", "EUR", "JPY")
 
 #: The currency of the canonical fixed and intermediary fees.
 CANONICAL_FEE_CURRENCY = "USD"
@@ -400,9 +403,10 @@ def get_provider_configs(
     ``provider_id``, which ``compare_routes`` copies into each ``CostQuote``.
 
     Args:
-        currency: one of ``PRICING_APPROVED_CURRENCIES``: USD, EUR, GBP,
-            SGD or JPY. AED, AUD and CAD are supported by the conversion but
-            their pricing awaits Data-team approval, so they are refused.
+        currency: one of ``PRICING_ENABLED_CURRENCIES``: USD, EUR or JPY.
+            GBP, SGD, AED, AUD and CAD are supported by the conversion but
+            disabled until explicit Data-team confirmation, so they are
+            refused.
         usd_inr_rate: INR per 1 USD. Always required.
         invoice_inr_rate: INR per 1 unit of ``currency``. Required for
             every currency except USD (for JPY: INR per 1 yen, such as
@@ -417,7 +421,7 @@ def get_provider_configs(
 
     Raises:
         ValueError: For a malformed or unsupported currency code, a currency
-            whose pricing is not approved (checked before any rate), a
+            whose pricing is not enabled (checked before any rate), a
             missing, zero, negative, non-finite or non-Decimal rate, or an
             invalid pricing file.
     """
@@ -431,7 +435,7 @@ def get_provider_configs(
             f"Unsupported currency {currency!r}. Supported currencies: "
             f"{', '.join(SUPPORTED_CURRENCIES)}."
         )
-    if currency not in PRICING_APPROVED_CURRENCIES:
+    if currency not in PRICING_ENABLED_CURRENCIES:
         raise ValueError(pricing_not_approved_message(currency))
     usd_rate = _check_rate(usd_inr_rate, "USD/INR rate")
     # The rate to convert into, or None for USD invoices (no conversion).
