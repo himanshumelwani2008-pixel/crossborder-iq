@@ -3,6 +3,11 @@
 > Hackathon prototype using synthetic data. A flag means "a person should
 > review this". It does not prove fraud, and a low score does not prove safety.
 
+> **Bank matching changed (January 2027).** Bank factors now come from Backend C's
+> reconciliation; see [backend_b_integration.md](backend_b_integration.md), which replaces
+> any description of B's own line matching below. `risk_reconciliation.py` serves only the
+> offline evaluation script.
+
 ## Architecture
 
 ```
@@ -25,7 +30,7 @@ Backend C (payments)     Data team files (suppliers, invoices, bank lines)
 | `risk_engine.py` | All factors and the score. No storage or network |
 | `risk_history.py` | Storage interface and in-memory version |
 | `risk_sources.py` | Backend C interface, CSV loader |
-| `risk_reconciliation.py` | Bank-line matching |
+| `risk_reconciliation.py` | Offline evaluation matching only |
 | `risk_anomaly.py` | Data team scoring client |
 | `risk_service.py` | Gathers inputs, runs the engine, saves the result |
 | `risk_api.py` | HTTP API |

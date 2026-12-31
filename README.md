@@ -176,12 +176,22 @@ git clone https://github.com/himanshumelwani2008-pixel/crossborder-iq.git
 cd crossborder-iq
 ```
 
-## Running the tests
+## Running the backend
 
-Requires Python 3.11+ and pytest. Run from the repository root:
+See [docs/backend_architecture.md](docs/backend_architecture.md) for start commands,
+environment variables and data files.
 
 ```bash
-pip install pytest
+pip install -r requirements-dev.txt
+uvicorn app.main:app
+```
+
+## Running the tests
+
+Requires Python 3.11+. Run from the repository root:
+
+```bash
+pip install -r requirements-dev.txt
 ```
 
 ```bash
