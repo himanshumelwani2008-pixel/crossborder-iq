@@ -12,14 +12,15 @@ import importlib.util
 import json
 import os
 import sys
+from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.loaders import fx_rates
 from app.main import app
+from app.services import quotes as quote_service
 
 client = TestClient(app)
 HAVE_A = importlib.util.find_spec("backend.route_quotes") is not None
@@ -27,29 +28,37 @@ needs_a = pytest.mark.skipif(not HAVE_A, reason="Backend A (PR #3) is not presen
 
 RATES = {"USD": "83", "EUR": "90", "GBP": "105", "SGD": "62", "JPY": "0.5736",
          "AED": "22.6", "AUD": "55", "CAD": "61"}
-CURRENCIES = list(RATES)
+TODAY = datetime.now(timezone.utc).date().isoformat()
+#: Priced in demo mode. GBP and SGD are never priced; AED has no FX source.
+CURRENCIES = ["USD", "EUR", "JPY", "AUD", "CAD"]
 
 
-def write_rates(path, rates=RATES, dates=None):
-    """Write raw number text, so that NaN or zero can be tested."""
+def write_rates(path, rates=RATES, dates=None, as_of=TODAY, **top):
+    """A canonical-layout file of invented rates. Raw text allows NaN or zero."""
     entries = ",".join(
-        f'"{c}_INR":{{"value":{v},"as_of":"{(dates or {}).get(c, "2026-01-05")}"}}'
+        f'"{c}_INR":{{"value":{v},"as_of":"{(dates or {}).get(c, as_of)}",'
+        f'"status":"live","fetched_at":"{as_of}T10:00:00+00:00"}}'
         for c, v in rates.items())
-    path.write_text('{"status":"test","source":"invented","rate_type":"test",'
-                    f'"rates":{{{entries}}}}}', encoding="utf-8")
+    header = {"base": "INR", "quote_convention": "INR per 1 unit of foreign currency",
+              "status": "live", "source": "European Central Bank (invented test values)",
+              "rate_type": "test", "as_of": as_of, **top}
+    path.write_text(json.dumps(header)[:-1] + f',"rates":{{{entries}}}}}', encoding="utf-8")
 
 
 @pytest.fixture
 def rates_file(monkeypatch, tmp_path):
+    """Fresh invented rates, with demo mode on so unconfirmed currencies price."""
     path = tmp_path / "rates.json"
     write_rates(path)
-    monkeypatch.setenv(fx_rates.ENV_VAR, str(path))
+    monkeypatch.setenv(quote_service.FX_ENV_VAR, str(path))
+    monkeypatch.setenv(quote_service.DEMO_ENV_VAR, "1")
     return path
 
 
 @pytest.fixture(autouse=True)
-def no_ambient_rates(monkeypatch):
-    monkeypatch.delenv(fx_rates.ENV_VAR, raising=False)
+def no_ambient_rates(monkeypatch, tmp_path):
+    monkeypatch.setenv(quote_service.FX_ENV_VAR, str(tmp_path / "absent.json"))
+    monkeypatch.delenv(quote_service.DEMO_ENV_VAR, raising=False)
 
 
 def post(currency="USD", amount="1000.00", **extra):
@@ -152,7 +161,7 @@ def test_same_numbers_as_calling_backend_a(rates_file):
 
 @needs_a
 def test_ranking(rates_file):
-    body = post("GBP").json()
+    body = post("AUD").json()
     costs = [Decimal(q["total_additional_cost_inr"]) for q in body["quotes"]]
     assert costs == sorted(costs)
     assert [q["rank"] for q in body["quotes"]] == [1, 2, 3, 4]
@@ -219,10 +228,10 @@ def test_unsupported_currency_even_without_rates():
 
 
 @needs_a
-def test_no_rate_source_configured():
-    response = post()
-    assert error(response) == (503, "FX_RATE_UNAVAILABLE")
-    assert response.json()["error"]["message"] == "No FX rate source is configured"
+def test_missing_rate_file():
+    response = post("AUD")
+    assert error(response) == (503, "FX_SNAPSHOT_INVALID")
+    assert "absent.json" not in response.text
 
 
 @needs_a
@@ -237,16 +246,14 @@ def test_invalid_rates(rates_file, which, bad):
 def test_mixed_observation_dates_are_not_used(rates_file):
     write_rates(rates_file, dates={"EUR": "2026-01-02"})
     assert error(post("EUR")) == (503, "FX_RATE_UNAVAILABLE")
-    assert post("GBP").status_code == 200
+    assert post("USD").status_code == 200
 
 
 @needs_a
 @pytest.mark.parametrize("content", ["not json", "[]", '{"rates": 5}'])
 def test_unreadable_rate_file(rates_file, content):
     rates_file.write_text(content, encoding="utf-8")
-    assert error(post()) == (503, "FX_RATE_UNAVAILABLE")
-    rates_file.unlink()
-    assert error(post()) == (503, "FX_RATE_UNAVAILABLE")
+    assert error(post()) == (503, "FX_SNAPSHOT_INVALID")
 
 
 @needs_a
@@ -262,12 +269,67 @@ def test_demo_set_baseline(rates_file):
     """Every historical demo payment reprices exactly with its own rates."""
     with open(Path(os.environ["CBIQ_DEMO_DIR"]) / "payments.csv", encoding="utf-8-sig") as handle:
         rows = list(csv.DictReader(handle))
-    wrong = []
+    wrong, checked = [], 0
     for row in rows:
+        if row["currency"] in ("GBP", "SGD"):
+            assert error(post(row["currency"])) == (503, "PRICING_NOT_APPROVED")
+            continue
+        checked += 1
         rates = {"USD": row["usd_inr_rate"], row["currency"]: row["mid_market_rate"]}
         write_rates(rates_file, rates)
         quotes = post(row["currency"], row["amount"]).json()["quotes"]
         mine = next(q for q in quotes if q["provider_id"] == row["provider_id"])
         if Decimal(mine["total_rupee_outlay"]) != Decimal(row["total_debit_inr"]):
             wrong.append(row["payment_id"])
-    assert len(rows) == 500 and wrong == []
+    assert len(rows) == 500 and checked > 0 and wrong == []
+
+
+# --- approval, confirmation and freshness ------------------------------------
+
+@needs_a
+@pytest.mark.parametrize("currency", ["GBP", "SGD"])
+@pytest.mark.parametrize("demo", ["0", "1"])
+def test_unapproved_pricing_is_never_quoted(rates_file, monkeypatch, currency, demo):
+    monkeypatch.setenv(quote_service.DEMO_ENV_VAR, demo)
+    response = post(currency)
+    assert error(response) == (503, "PRICING_NOT_APPROVED")
+    assert "quotes" not in response.json()
+
+
+@needs_a
+@pytest.mark.parametrize("currency", ["USD", "EUR", "JPY"])
+def test_unconfirmed_pricing_needs_demo_mode(rates_file, monkeypatch, currency):
+    demo = post(currency).json()
+    assert (demo["pricing_approval"], demo["confirmed"]) == ("unconfirmed", False)
+    monkeypatch.delenv(quote_service.DEMO_ENV_VAR)
+    assert error(post(currency)) == (503, "CONFIRMATION_PENDING")
+
+
+@needs_a
+@pytest.mark.parametrize("currency", ["AUD", "CAD"])
+def test_data_approved_currencies_quote_without_demo_mode(rates_file, monkeypatch, currency):
+    monkeypatch.delenv(quote_service.DEMO_ENV_VAR)
+    body = post(currency).json()
+    assert (body["pricing_approval"], body["confirmed"]) == ("data_approved_synthetic", True)
+    assert body["data_is_synthetic"] is True
+    assert body["fx"]["as_of"] == TODAY and body["fx"]["retrieved_at"].startswith(TODAY)
+
+
+@needs_a
+def test_aed_has_no_approved_fx_source(rates_file):
+    assert error(post("AED")) == (503, "FX_RATE_UNAVAILABLE")
+
+
+@needs_a
+def test_stale_rates_are_refused_even_in_demo_mode(rates_file):
+    old = (datetime.now(timezone.utc).date() - timedelta(days=4)).isoformat()
+    write_rates(rates_file, as_of=old)
+    assert error(post("AUD")) == (503, "FX_RATE_STALE")
+
+
+@needs_a
+@pytest.mark.parametrize("change", [
+    {"base": "USD"}, {"quote_convention": "foreign per INR"}, {"status": "cached"}])
+def test_bad_snapshot_is_refused(rates_file, change):
+    write_rates(rates_file, **change)
+    assert error(post("AUD")) == (503, "FX_SNAPSHOT_INVALID")

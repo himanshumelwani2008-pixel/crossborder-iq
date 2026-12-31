@@ -3,20 +3,22 @@
 A missing value is None (JSON null), never zero. Money is Decimal and is
 sent as a JSON string.
 
-``expected_debit_inr`` is a SYNTHETIC ESTIMATE. It is not the amount that
-left the bank; bank debits are not part of this model.
+``total_debit_inr`` is a SYNTHETIC ESTIMATE. It is not the amount that
+left the bank; bank debits are not part of this model. ``expected_debit_inr``
+is its older name, kept so existing callers still work.
 """
 
 import datetime as dt
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from app.services.tracking import PaymentStatus
 
-SourceGeneration = Literal["priority3", "mock"]
-ExpectedDebitSource = Literal["priority3_synthetic_estimate", "mock_value"]
+SourceGeneration = Literal["priority3", "mock", "api"]
+ExpectedDebitSource = Literal[
+    "priority3_synthetic_estimate", "mock_value", "quote_synthetic_estimate"]
 
 
 class HistoryEntry(BaseModel):
@@ -45,13 +47,20 @@ class PaymentSummary(BaseModel):
     fx_markup_cost_inr: Decimal | None
     fees_incl_gst_inr: Decimal | None
     total_cost_inr: Decimal | None
-    expected_debit_inr: Decimal | None
+    total_debit_inr: Decimal | None
     expected_debit_source: ExpectedDebitSource | None
     status: PaymentStatus
     sent_at: dt.datetime | None
     processing_start_date: dt.date | None
     credited_date: dt.date | None  # beneficiary credit, NOT a bank value_date
     is_mock: bool
+    pricing_approval: str | None = None  # known only for payments created here
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def expected_debit_inr(self) -> Decimal | None:
+        """Deprecated alias of total_debit_inr."""
+        return self.total_debit_inr
 
 
 class Payment(PaymentSummary):

@@ -1,0 +1,55 @@
+"""SQLite storage (standard library). Holds created payments and reconciliation runs.
+
+Set CBIQ_DB_PATH to choose the file. The default is ``data/crossborder.db``.
+"""
+
+import os
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+ENV_VAR = "CBIQ_DB_PATH"
+DEFAULT_PATH = Path(__file__).resolve().parents[1] / "data" / "crossborder.db"
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS payments (
+    payment_id TEXT PRIMARY KEY,
+    invoice_id TEXT NOT NULL,
+    reference TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL,
+    beneficiary_account TEXT,
+    body TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_active_payment_per_invoice
+    ON payments (invoice_id) WHERE status NOT IN ('FAILED', 'RETURNED');
+CREATE TABLE IF NOT EXISTS reconciliation_runs (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL UNIQUE,
+    body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS run_payments (
+    seq INTEGER NOT NULL REFERENCES reconciliation_runs (seq),
+    payment_id TEXT NOT NULL,
+    PRIMARY KEY (payment_id, seq)
+);
+"""
+
+
+@contextmanager
+def connect(write: bool = False) -> Iterator[sqlite3.Connection]:
+    """One connection and one transaction. ``write`` takes the write lock first."""
+    path = Path(os.getenv(ENV_VAR) or DEFAULT_PATH)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path, timeout=10, isolation_level=None)
+    try:
+        connection.executescript(_SCHEMA)
+        connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+        try:
+            yield connection
+        except BaseException:
+            connection.execute("ROLLBACK")
+            raise
+        connection.execute("COMMIT")
+    finally:
+        connection.close()

@@ -53,7 +53,11 @@ def _documented(description: str, *cases: tuple[str, str]) -> dict[str, Any]:
             ("UNSUPPORTED_CURRENCY", "Unsupported currency 'XYZ'.")),
         503: _documented(
             "Pricing or a rate is not available. No quotes are returned",
-            ("FX_RATE_UNAVAILABLE", "EUR/INR rate is missing"),
+            ("PRICING_NOT_APPROVED", "GBP provider pricing is not approved"),
+            ("CONFIRMATION_PENDING", "USD provider pricing has no Data-team approval yet."),
+            ("FX_RATE_UNAVAILABLE", "AED/INR rate is missing"),
+            ("FX_RATE_STALE", "FX rates are more than 72 hours old."),
+            ("FX_SNAPSHOT_INVALID", "The FX snapshot base currency must be INR."),
             ("PRICING_UNAVAILABLE", "Provider pricing is not available")),
     },
 )

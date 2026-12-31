@@ -1,9 +1,9 @@
-"""One read-only view over the mock payments and the Priority 3 payments."""
+"""One view over the mock, API-created and Priority 3 payments."""
 
 from app.loaders import priority3
 from app.mocks.payment_details import PAYMENT_DETAILS
 from app.schemas.canonical import HistoryEntry, Payment, PaymentQuery
-from app.services import payment_store
+from app.services import payment_repository, payment_store
 
 
 def _mock_payment(number) -> Payment:
@@ -27,7 +27,7 @@ def _mock_payment(number) -> Payment:
         **unknown,
         payment_id=str(number), source_generation="mock",
         supplier_name=details["supplier_name"], reference=details["reference"],
-        expected_debit_inr=details["expected_debit_inr"],
+        total_debit_inr=details["expected_debit_inr"],
         expected_debit_source="mock_value",
         status=stored["status"],
         sent_at=sent.astimezone(priority3.IST) if sent else None,
@@ -42,16 +42,29 @@ def find(payment_id: str):
         if payment_id == str(number):
             return _mock_payment(number), dataset is not None
     found = dataset.payments.get(payment_id) if dataset else None
+    if found is None and payment_id.startswith("PAY-"):
+        found = payment_repository.get(payment_id)
     return found, dataset is not None
+
+
+def beneficiary_account(payment: Payment) -> str | None:
+    """The account, or None where the source has none. Callers must be authorised."""
+    if payment.source_generation == "api":
+        return payment_repository.account(payment.payment_id)
+    if payment.source_generation == "priority3":
+        dataset = priority3.current_dataset()
+        return dataset.accounts.get(payment.payment_id) if dataset else None
+    return None
 
 
 def search(query: PaymentQuery):
     """Return (matching page, total matches, whether Priority 3 is loaded).
 
-    Order is stable: mock payments first, then Priority 3 by payment ID.
+    Order is stable: mock payments, then API-created, then Priority 3, each by ID.
     """
     dataset = priority3.current_dataset()
     payments = [_mock_payment(number) for number in sorted(PAYMENT_DETAILS)]
+    payments += payment_repository.every()
     if dataset:
         payments += [dataset.payments[key] for key in sorted(dataset.payments)]
     for field in ("status", "supplier_id", "invoice_id", "source_generation"):

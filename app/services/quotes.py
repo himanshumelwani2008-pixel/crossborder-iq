@@ -5,13 +5,21 @@ still runs where ``backend/route_quotes.py`` is not present yet.
 """
 
 import logging
+import os
 from dataclasses import asdict
 from decimal import Decimal
 
-from app.loaders import fx_rates
 from app.schemas.quotes import FxUsed, ProviderQuoteOut, QuoteRequest, QuoteResponse
 
 logger = logging.getLogger(__name__)
+
+DEMO_ENV_VAR = "CBIQ_DEMO_MODE"
+FX_ENV_VAR = "CBIQ_FX_RATES_FILE"
+
+
+def demo_mode() -> bool:
+    """Off unless CBIQ_DEMO_MODE=1. It only allows UNCONFIRMED synthetic pricing."""
+    return os.getenv(DEMO_ENV_VAR) == "1"
 
 
 class QuoteError(Exception):
@@ -33,17 +41,31 @@ def quote(request: QuoteRequest) -> QuoteResponse:
         raise QuoteError(422, "INVALID_REQUEST", "currency must be a foreign currency, not INR")
 
     try:
-        from backend import cost_models, provider_configs, route_quotes
+        from backend import cost_models, fx_snapshot, provider_configs, route_quotes
         pricing = provider_configs.load_canonical_pricing()  # once per request
     except (ImportError, ValueError) as problem:
         raise _pricing_unavailable(problem) from None
 
-    try:
-        snapshot = fx_rates.load_snapshot()
-    except fx_rates.RatesUnreadable as problem:
-        raise QuoteError(503, "FX_RATE_UNAVAILABLE", str(problem)) from None
+    # Approval comes first: no rate can make unapproved pricing quotable.
+    currency = request.currency
+    if currency not in provider_configs.SUPPORTED_CURRENCIES:
+        raise QuoteError(422, "UNSUPPORTED_CURRENCY", f"Unsupported currency '{currency}'.")
+    approval = provider_configs.pricing_approval(currency)
+    if approval == provider_configs.NOT_APPROVED:
+        raise QuoteError(503, "PRICING_NOT_APPROVED",
+                         provider_configs.pricing_not_approved_message(currency))
+    if approval == provider_configs.UNCONFIRMED and not demo_mode():
+        raise QuoteError(503, "CONFIRMATION_PENDING",
+                         f"{currency} provider pricing has no Data-team approval yet.")
 
-    invoice = cost_models.Invoice(request.invoice_id, amount, request.currency)
+    try:
+        snapshot = fx_snapshot.load_fx_snapshot(os.getenv(FX_ENV_VAR) or None)
+    except fx_snapshot.FxRateStale as problem:
+        raise QuoteError(503, "FX_RATE_STALE", str(problem)) from None
+    except fx_snapshot.FxSnapshotInvalid as problem:
+        raise QuoteError(503, "FX_SNAPSHOT_INVALID", str(problem)) from None
+
+    invoice = cost_models.Invoice(request.invoice_id, amount, currency)
     try:
         # The same pricing object gives both the fees and the provider IDs.
         result = route_quotes.quote_invoice_routes(
@@ -52,14 +74,8 @@ def quote(request: QuoteRequest) -> QuoteResponse:
         raise QuoteError(422, "INVALID_REQUEST", str(problem)) from None
 
     if result.status != route_quotes.AVAILABLE:
-        message = result.message or "Quote unavailable"
-        if result.unavailable_reason == route_quotes.UNSUPPORTED_CURRENCY:
-            raise QuoteError(422, "UNSUPPORTED_CURRENCY", message)
-        if not snapshot.configured:
-            message = "No FX rate source is configured"
-        raise QuoteError(503, "FX_RATE_UNAVAILABLE", message)
+        raise QuoteError(503, "FX_RATE_UNAVAILABLE", result.message or "Quote unavailable")
 
-    assert snapshot.as_of is not None  # available implies a dated USD rate
     assert result.cheapest_provider_id and result.most_expensive_provider_id
     return QuoteResponse(
         invoice_id=result.invoice_id,
@@ -68,8 +84,11 @@ def quote(request: QuoteRequest) -> QuoteResponse:
         fx=FxUsed.model_validate({
             "usd_inr_rate": snapshot.rates["USD"],
             "invoice_inr_rate": snapshot.rates[result.invoice_currency],
-            "as_of": snapshot.as_of, "source": snapshot.source,
-            "rate_type": snapshot.rate_type, "file_status": snapshot.file_status}),
+            "as_of": snapshot.as_of.isoformat(), "retrieved_at": snapshot.retrieved_at,
+            "stale_after": snapshot.stale_after.isoformat(), "source": snapshot.source,
+            "rate_type": snapshot.rate_type}),
+        pricing_approval=approval,
+        confirmed=approval == provider_configs.APPROVED_SYNTHETIC,
         gst_rate_on_fees=pricing.tax_rate,
         quotes=[
             ProviderQuoteOut.model_validate(

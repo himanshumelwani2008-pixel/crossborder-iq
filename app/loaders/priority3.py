@@ -4,8 +4,8 @@ Nothing is repaired or recalculated. If a file breaks a rule, loading stops
 with a message naming the file, row and field.
 
 Set CBIQ_PRIORITY3_DIR to the folder holding the four CSV files.
-``beneficiary_account`` columns are deliberately never read into memory
-objects. Legacy data sets are rejected by their ID prefixes.
+The payment ``beneficiary_account`` is kept apart from the payment objects
+and is only shown to callers holding the internal key. Legacy data sets are rejected by their ID prefixes.
 """
 
 import csv
@@ -55,6 +55,7 @@ class BankLine:
 class Dataset:
     payments: dict[str, Payment]
     bank_lines: tuple[BankLine, ...]
+    accounts: dict[str, str]  # payment_id -> beneficiary account, never logged
 
 
 def _read(folder, name):
@@ -176,7 +177,7 @@ def _payment(row, invoices, suppliers):
         fx_markup_cost_inr=row.money("fx_markup_cost_inr", allow_zero=True),
         fees_incl_gst_inr=row.money("fees_incl_gst_inr", allow_zero=True),
         total_cost_inr=row.money("total_cost_inr", allow_zero=True),
-        expected_debit_inr=row.money("total_debit_inr"),  # as given, never recomputed
+        total_debit_inr=row.money("total_debit_inr"),  # as given, never recomputed
         expected_debit_source="priority3_synthetic_estimate",
         status=STATUS_MAP[source_status],
         sent_at=sent,
@@ -199,6 +200,8 @@ def load(folder: Path) -> Dataset:
                      row.text("reference", required=False), row.money("debit_inr"))
             for key, row in bank.items()
         ),
+        accounts={key: row.data["beneficiary_account"] for key, row in payments.items()
+                  if row.data.get("beneficiary_account")},
     )
 
 

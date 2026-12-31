@@ -1,9 +1,10 @@
 """Shapes of the data going in and out of POST /reconcile."""
 
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class BankTransaction(BaseModel):
@@ -18,6 +19,9 @@ class BankTransaction(BaseModel):
     debit_inr: Any = None
     reference: str | None = Field(default=None, max_length=100)
     description: str | None = Field(default=None, max_length=500)
+    currency: str | None = Field(
+        default="INR", max_length=10,
+        description="Anything but INR sends the line to review.")
 
 
 class ReconcileRequest(BaseModel):
@@ -29,16 +33,27 @@ ResultType = Literal[
 ]
 
 
+class Problem(BaseModel):
+    code: Literal[
+        "STATUS_NOT_ELIGIBLE", "AMOUNT_MISMATCH", "AMOUNT_INVALID", "AMOUNT_UNKNOWN",
+        "DATE_OUT_OF_WINDOW", "DATE_INVALID", "DATE_UNKNOWN", "REFERENCE_DUPLICATE",
+        "REFERENCE_NOT_ON_PAYMENT", "REFERENCE_MISSING", "CURRENCY_NOT_INR",
+        "BANK_LINE_ID_DUPLICATE", "AMBIGUOUS_CANDIDATES"]
+    message: str
+    field: str
+
+
 class ReconciliationResult(BaseModel):
     result: ResultType
     method: str
     explanation: str
     bank_line_id: str | None
-    payment_id: int | None
-    candidate_payment_ids: list[int]
+    payment_id: int | str | None
+    candidate_payment_ids: list[int | str]
     amount_difference_inr: Decimal | None
     days_after_initiation: int | None
     name_score: int | None
+    problems: list[Problem]
 
 
 class ReconcileResponse(BaseModel):
@@ -46,3 +61,44 @@ class ReconcileResponse(BaseModel):
     thresholds_are_provisional: bool
     summary: dict[ResultType, int]
     results: list[ReconciliationResult]
+
+
+PaymentSource = Literal["mock", "priority3", "api"]
+
+
+class RunRequest(ReconcileRequest):
+    model_config = ConfigDict(extra="forbid")
+
+    payment_source: PaymentSource
+
+
+class Run(BaseModel):
+    run_id: str
+    created_at: datetime
+    rules_version: str
+    payment_source: PaymentSource
+    statement_from: date | None
+    statement_to: date | None
+    is_mock: bool
+    thresholds_are_provisional: bool
+    summary: dict[ResultType, int]
+    results: list[ReconciliationResult]
+
+
+class PaymentReconciliation(BaseModel):
+    """What one run concluded about one payment."""
+
+    run_id: str
+    created_at: datetime
+    rules_version: str
+    statement_from: date | None
+    statement_to: date | None
+    confirmed: list[ReconciliationResult]
+    unmatched: list[ReconciliationResult]
+    candidates: list[ReconciliationResult]
+
+
+class PaymentReconciliationResponse(BaseModel):
+    payment_id: str
+    reconciliation: PaymentReconciliation | None = Field(
+        description="From the newest run that included this payment; null if none did.")

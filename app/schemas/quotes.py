@@ -27,11 +27,11 @@ class FxUsed(BaseModel):
 
     usd_inr_rate: Decimal
     invoice_inr_rate: Decimal
-    as_of: str
-    source: str | None
-    rate_type: str | None
-    file_status: str | None = Field(
-        description="Label inside the rate file. 'live' does not mean fetched just now.")
+    as_of: str = Field(description="Date the source observed the rates.")
+    retrieved_at: str | None = Field(description="When the Data team fetched them.")
+    stale_after: str = Field(description="72 hours after 00:00 UTC on as_of.")
+    source: str
+    rate_type: str
 
 
 class ProviderQuoteOut(BaseModel):
@@ -59,11 +59,15 @@ class QuoteResponse(BaseModel):
     cheapest_provider_id: str
     most_expensive_provider_id: str
     data_is_synthetic: Literal[True] = True
+    pricing_approval: Literal["data_approved_synthetic", "unconfirmed"]
+    confirmed: bool = Field(
+        description="False: demo-mode estimate from pricing the Data team has not approved.")
 
 
 class ErrorDetail(BaseModel):
-    code: Literal["INVALID_REQUEST", "UNSUPPORTED_CURRENCY",
-                  "FX_RATE_UNAVAILABLE", "PRICING_UNAVAILABLE"]
+    code: Literal["INVALID_REQUEST", "UNSUPPORTED_CURRENCY", "PRICING_NOT_APPROVED",
+                  "CONFIRMATION_PENDING", "FX_RATE_UNAVAILABLE", "FX_RATE_STALE",
+                  "FX_SNAPSHOT_INVALID", "PRICING_UNAVAILABLE"]
     message: str
 
 

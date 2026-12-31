@@ -37,6 +37,8 @@ pnpm-debug.log*
 .vscode/
 
 # Local files
+*.db
+/data/
 .DS_Store
 Thumbs.db
 *.log

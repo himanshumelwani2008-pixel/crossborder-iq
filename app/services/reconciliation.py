@@ -50,6 +50,13 @@ CAN_MATCH = {"INITIATED", "PROCESSING", "COMPLETED"}
 EXPECTS_DEBIT = CAN_MATCH | {"RETURNED"}
 
 _MAX_AMOUNT = Decimal("1000000000000")
+# Bump when a rule or tolerance changes. Stored with every run.
+RULES_VERSION = "c-rules-1.0"
+
+
+def problem(code, message, field):
+    """A stable, machine-readable reason. Callers must not parse ``message``."""
+    return {"code": code, "message": message, "field": field}
 _NOISE = {
     "OUTWARD", "REMITTANCE", "INC", "LLC", "LTD", "LIMITED", "PTE", "GMBH",
     "KK", "CO", "CORP", "SA", "BV", "AG", "PLC", "WORKS",
@@ -111,7 +118,8 @@ def _tolerance(expected, settings):
 
 
 def _result(result, method, explanation, line_id=None, payment_id=None,
-            candidates=(), amount_difference=None, days=None, score=None):
+            candidates=(), amount_difference=None, days=None, score=None,
+            problems=()):
     return {
         "result": result,
         "method": method,
@@ -122,6 +130,7 @@ def _result(result, method, explanation, line_id=None, payment_id=None,
         "amount_difference_inr": amount_difference,  # bank minus estimate
         "days_after_initiation": days,
         "name_score": score,
+        "problems": list(problems),
     }
 
 
@@ -140,20 +149,22 @@ def _check_reference_match(line, payment, settings):
     difference, days = _compare(line, payment)
     problems = []
     if payment.status not in CAN_MATCH:
-        problems.append(f"payment status is {payment.status}")
+        problems.append(problem(
+            "STATUS_NOT_ELIGIBLE", f"payment status is {payment.status}", "status"))
     if difference is None:
-        problems.append("the payment has no expected rupee amount")
+        problems.append(problem(
+            "AMOUNT_UNKNOWN", "the payment has no expected rupee amount", "total_debit_inr"))
     elif abs(difference) > _tolerance(payment.expected_debit_inr, settings):
-        problems.append(
-            f"bank debit differs from the estimated outlay by Rs {difference:.2f}"
-        )
+        problems.append(problem(
+            "AMOUNT_MISMATCH",
+            f"bank debit differs from the estimated outlay by Rs {difference:.2f}", "debit_inr"))
     if days is None:
-        problems.append("the payment has no initiation date")
+        problems.append(problem("DATE_UNKNOWN", "the payment has no initiation date", "sent_at"))
     elif not 0 <= days <= settings.max_days_after_initiation:
-        problems.append(
+        problems.append(problem(
+            "DATE_OUT_OF_WINDOW",
             f"debit is {days} days from initiation (allowed 0 to "
-            f"{settings.max_days_after_initiation})"
-        )
+            f"{settings.max_days_after_initiation})", "value_date"))
     return problems, difference, days
 
 
@@ -168,9 +179,19 @@ def reconcile(payments, transactions, settings=Settings()):
     for t in transactions:
         amount, amount_problem = parse_amount(t.get("debit_inr"))
         day, date_problem = parse_date(t.get("value_date"))
-        problems = [p for p in (amount_problem, date_problem) if p]
+        problems = []
+        currency = t.get("currency", "INR")
+        if str(currency or "").strip().upper() != "INR":
+            problems.append(problem(
+                "CURRENCY_NOT_INR", "the bank line currency is not INR", "currency"))
+            amount, amount_problem = None, None  # never compare a non-INR number
+        if amount_problem:
+            problems.append(problem("AMOUNT_INVALID", amount_problem, "debit_inr"))
+        if date_problem:
+            problems.append(problem("DATE_INVALID", date_problem, "value_date"))
         if id_counts[t["bank_line_id"]] > 1:
-            problems.append("bank line ID appears more than once")
+            problems.append(problem(
+                "BANK_LINE_ID_DUPLICATE", "bank line ID appears more than once", "bank_line_id"))
         lines.append({
             "id": t["bank_line_id"], "amount": amount, "date": day,
             "ref": normalise_reference(t.get("reference")),
@@ -195,23 +216,27 @@ def reconcile(payments, transactions, settings=Settings()):
         same = by_ref.get(line["ref"], [])
         ids = [p.payment_id for p in same]
         review = method = None
+        found_problems = list(line["problems"])
         if line["problems"]:
-            review, method = "Invalid data: " + "; ".join(line["problems"]), "invalid_data"
+            review = "Invalid data: " + "; ".join(p["message"] for p in line["problems"])
+            method = "invalid_data"
         elif line["ref"] and line_refs[line["ref"]] > 1:
             review = "This reference is on more than one bank line"
             method = "duplicate_reference"
+            found_problems.append(problem("REFERENCE_DUPLICATE", review, "reference"))
         elif len(same) > 1:
             review = "This reference belongs to more than one payment"
             method = "duplicate_reference"
+            found_problems.append(problem("REFERENCE_DUPLICATE", review, "reference"))
         elif same:
             problems, difference, days = _check_reference_match(line, same[0], settings)
             score = name_score(same[0].supplier_name, line["description"], line["raw_ref"])
             if problems:
                 results[index] = _result(
                     "needs_review", "reference_conflict",
-                    "Reference matches, but " + "; ".join(problems),
+                    "Reference matches, but " + "; ".join(p["message"] for p in problems),
                     line["id"], candidates=ids, amount_difference=difference,
-                    days=days, score=score)
+                    days=days, score=score, problems=problems)
             else:
                 matched.add(same[0].payment_id)
                 note = (f"; the Rs {difference:.2f} difference is within tolerance"
@@ -227,7 +252,9 @@ def reconcile(payments, transactions, settings=Settings()):
         else:
             open_lines.append(index)
             continue
-        results[index] = _result("needs_review", method, review, line["id"], candidates=ids)
+        results[index] = _result(
+            "needs_review", method, review, line["id"], candidates=ids,
+            problems=found_problems)
         named.update(ids)
 
     # Pass 2: amount, date and supplier name. Collect all candidates first,
@@ -257,11 +284,14 @@ def reconcile(payments, transactions, settings=Settings()):
     for index, found in candidates.items():
         line = lines[index]
         unknown = "Reference is not on any payment. " if line["ref"] else ""
+        no_ref = (problem("REFERENCE_NOT_ON_PAYMENT", "reference is not on any payment", "reference")
+                  if line["ref"] else
+                  problem("REFERENCE_MISSING", "the bank line has no reference", "reference"))
         if not found:
             results[index] = _result(
                 "unmatched_bank_transaction", "none",
                 unknown + "No payment fits on amount, date and supplier name",
-                line["id"])
+                line["id"], problems=[no_ref])
             continue
         ids = [c[0].payment_id for c in found]
         named.update(ids)
@@ -285,12 +315,17 @@ def reconcile(payments, transactions, settings=Settings()):
                 f"{unknown}Possible payment (amount differs by Rs {difference:.2f}, "
                 f"{days} days after initiation, {name_note}). A person must confirm",
                 line["id"], candidates=ids, amount_difference=difference,
-                days=days, score=score)
+                days=days, score=score,
+                problems=[no_ref] + ([problem(
+                    "AMOUNT_MISMATCH", "amount is outside tolerance", "debit_inr")]
+                    if abs(difference) > _tolerance(p.expected_debit_inr, settings) else []))
         else:
             results[index] = _result(
                 "needs_review", "ambiguous",
                 unknown + "Several payments or bank lines fit equally; not choosing one",
-                line["id"], candidates=ids)
+                line["id"], candidates=ids,
+                problems=[no_ref, problem(
+                    "AMBIGUOUS_CANDIDATES", "several payments or bank lines fit", "payment_id")])
 
     for p in payments:
         if (p.status in EXPECTS_DEBIT and p.payment_id not in matched
