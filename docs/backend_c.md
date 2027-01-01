@@ -284,3 +284,18 @@ Line contents were not stored, so no later row can be proven to be the same debi
 confirmed before the upgrade stays confirmed until its debit appears again, then goes to review.
 For `priority3` and `mock` runs only the statement date range is known, so a new match for another
 payment dated inside it also goes to review. The upgrade only adds two tables; back up the database.
+
+### Priority 3 invoices at payment creation
+
+An `invoice_id` that reads as `P3INV<digits>` (ignoring case, spaces, punctuation and invisible
+characters) is checked against the Data team's files before a payment is recorded:
+
+| Response | When |
+|---|---|
+| 503 `DATA_UNAVAILABLE` / `DATA_ERROR` | the files are not set up or cannot be read |
+| 409 `DUPLICATE_PAYMENT` | the invoice already has a live payment, here or in the files |
+| 422 `UNKNOWN_INVOICE` | not in the invoice file |
+| 409 `SUPPLIER_MISMATCH`, `INVOICE_CURRENCY_MISMATCH`, `INVOICE_AMOUNT_MISMATCH` | differs from the invoice file |
+
+The stored invoice ID, supplier ID and supplier name come from the files. Other invoice IDs behave
+as before; whether two suppliers may share an invoice number is still undecided.

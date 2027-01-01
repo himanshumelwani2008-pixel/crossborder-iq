@@ -2,7 +2,9 @@
 
 import json
 import logging
+import re
 import sqlite3
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -10,6 +12,7 @@ from types import ModuleType
 from typing import Any
 
 from app import db
+from app.loaders import priority3
 from app.loaders.priority3 import IST
 from app.schemas.canonical import HistoryEntry, Payment
 from app.schemas.payment import PaymentCreate
@@ -67,6 +70,63 @@ def _check_quote(saved: QuoteResponse, request: PaymentCreate) -> None:
                                 f"{saved.currency} pricing is not available any more")
 
 
+_NOT_LIVE = (PaymentStatus.FAILED, PaymentStatus.RETURNED)
+_DUPLICATE = "This invoice already has a payment that has not failed or returned"
+
+
+def _priority3_id(invoice_id: str) -> str | None:
+    """The Priority 3 spelling of an ID in that namespace, else None.
+
+    Case, spaces, punctuation, invisible characters and full-width forms are ignored.
+    """
+    text = unicodedata.normalize("NFKC", invoice_id)
+    compact = "".join(c for c in text if c.isalnum()).upper()
+    return compact if re.fullmatch(r"P3INV[0-9]+", compact) else None
+
+
+def _priority3_data() -> priority3.Dataset:
+    try:
+        dataset = priority3.current_dataset()
+    except priority3.DataError:
+        raise quotes.QuoteError(503, "DATA_ERROR", "Priority 3 data could not be read") from None
+    if dataset is None:
+        raise quotes.QuoteError(503, "DATA_UNAVAILABLE",
+                                "Priority 3 data is needed to check this invoice")
+    return dataset
+
+
+def _priority3_identity(connection: sqlite3.Connection, saved: QuoteResponse,
+                        claimed_supplier_id: str) -> tuple[str, str, str] | None:
+    """Check a Priority 3 invoice against the Data files; return (invoice, supplier, name).
+
+    None for any other invoice: there is no trusted source for it, and the unique
+    index on invoice_id decides duplicates exactly as before. Call while holding
+    the write lock, so two requests cannot both pass.
+    """
+    p3 = _priority3_id(saved.invoice_id)
+    if p3 is None:
+        return None
+    dataset = _priority3_data()
+    stored = connection.execute(
+        "SELECT invoice_id FROM payments WHERE status NOT IN (?, ?)",
+        tuple(s.value for s in _NOT_LIVE))
+    if (any(_priority3_id(row[0]) == p3 for row in stored)
+            or any(p.invoice_id == p3 and p.status not in _NOT_LIVE
+                   for p in dataset.payments.values())):
+        raise Conflict("DUPLICATE_PAYMENT", _DUPLICATE)
+    if p3 not in dataset.invoices:
+        raise quotes.QuoteError(422, "UNKNOWN_INVOICE",
+                                "This invoice is not in the Priority 3 invoice file")
+    invoice = dataset.invoices[p3]
+    if claimed_supplier_id.strip().casefold() != invoice.supplier_id.casefold():
+        raise Conflict("SUPPLIER_MISMATCH", "supplier_id is not this invoice's supplier")
+    if saved.currency != invoice.currency:
+        raise Conflict("INVOICE_CURRENCY_MISMATCH", "currency is not this invoice's currency")
+    if saved.amount != invoice.amount:  # exact: 100.5 and 100.50 are equal
+        raise Conflict("INVOICE_AMOUNT_MISMATCH", "amount is not this invoice's amount")
+    return p3, invoice.supplier_id, invoice.supplier_name
+
+
 def create(request: PaymentCreate) -> Payment:
     """Record a payment from the saved quote the caller names. Nothing is priced again.
 
@@ -82,10 +142,13 @@ def create(request: PaymentCreate) -> Payment:
             route = next((r for r in saved.quotes if r.provider_id == request.provider_id), None)
             if route is None:
                 raise quotes.QuoteError(422, "UNKNOWN_PROVIDER", "provider_id is not in the quote")
+            invoice_id, supplier_id, supplier_name = (
+                _priority3_identity(connection, saved, request.supplier_id)
+                or (saved.invoice_id, request.supplier_id, request.supplier_name))
             payment = Payment(
                 payment_id=payment_id, source_generation="api",
-                invoice_id=saved.invoice_id, supplier_id=request.supplier_id,
-                supplier_name=request.supplier_name, provider_id=route.provider_id,
+                invoice_id=invoice_id, supplier_id=supplier_id,
+                supplier_name=supplier_name, provider_id=route.provider_id,
                 provider_name=route.provider_name, reference=reference,
                 amount=saved.amount, currency=saved.currency,
                 mid_market_rate=saved.fx.invoice_inr_rate,
@@ -102,7 +165,7 @@ def create(request: PaymentCreate) -> Payment:
             )
             connection.execute(
                 "INSERT INTO payments VALUES (?, ?, ?, ?, ?, ?)",
-                (payment_id, saved.invoice_id, reference, payment.status.value,
+                (payment_id, invoice_id, reference, payment.status.value,
                  request.beneficiary_account, payment.model_dump_json()))
             quote_store.mark_used(connection, saved.quote_id, payment_id)
     except quote_store.QuoteRejected as problem:
@@ -110,8 +173,7 @@ def create(request: PaymentCreate) -> Payment:
     except sqlite3.IntegrityError as problem:
         if "reference" in str(problem):
             raise Conflict("DUPLICATE_REFERENCE", "This reference is already used") from None
-        raise Conflict("DUPLICATE_PAYMENT",
-                       "This invoice already has a payment that has not failed or returned") from None
+        raise Conflict("DUPLICATE_PAYMENT", _DUPLICATE) from None
     logger.info("payment created payment_id=%s quote_id=%s currency=%s",
                 payment_id, saved.quote_id, saved.currency)
     return payment

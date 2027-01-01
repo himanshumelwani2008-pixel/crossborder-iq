@@ -11,7 +11,7 @@ and is only shown to callers holding the internal key. Legacy data sets are reje
 import csv
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
@@ -52,10 +52,21 @@ class BankLine:
 
 
 @dataclass(frozen=True)
+class Invoice:
+    """What the Data team's invoice and supplier files say about one invoice."""
+
+    supplier_id: str
+    supplier_name: str
+    amount: Decimal
+    currency: str
+
+
+@dataclass(frozen=True)
 class Dataset:
     payments: dict[str, Payment]
     bank_lines: tuple[BankLine, ...]
     accounts: dict[str, str]  # payment_id -> beneficiary account, never logged
+    invoices: dict[str, Invoice] = field(default_factory=dict)  # by invoice_id
 
 
 def _read(folder, name):
@@ -202,6 +213,11 @@ def load(folder: Path) -> Dataset:
         ),
         accounts={key: row.data["beneficiary_account"] for key, row in payments.items()
                   if row.data.get("beneficiary_account")},
+        # An invoice with an unknown supplier is left out, so it cannot be paid.
+        invoices={key: Invoice(row.text("supplier_id"),
+                               suppliers[row.text("supplier_id")].text("supplier_name"),
+                               row.money("amount"), row.text("currency"))
+                  for key, row in invoices.items() if row.text("supplier_id") in suppliers},
     )
 
 
