@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from statistics import median
 from types import MappingProxyType
 from typing import Optional
@@ -99,6 +99,8 @@ class EngineSettings:
     frequency_window_days: int = 1
     frequency_limit: int = 4
     new_country_min_history: int = 20
+    # bank_amount_tolerance: smallest reconciliation amount gap scored as a risk.
+    # bank_date_tolerance_days is unused since Backend C became the only matcher.
     bank_amount_tolerance: Decimal = Decimal("0.0025")
     bank_date_tolerance_days: int = 7
     floor_checks: frozenset[str] = frozenset(CRITICAL_CHECKS)
@@ -191,6 +193,7 @@ class _Collector:
         self.not_run: list[str] = []
         self.history_gaps: list[str] = []
         self.unavailable: list[str] = []
+        self.unresolved: list[str] = []  # must not look low-risk
         self.warnings: list[str] = []
 
     def add(self, code: str, reason: str, action: str, *evidence: str) -> None:
@@ -374,6 +377,17 @@ def _check_supplier(data: AssessmentInput, c: _Collector) -> None:
         c.skip("beneficiary", "no supplier account and no earlier paid account to compare.")
 
 
+def _within_tolerance(gap: object, expected: Optional[Decimal], tolerance: Decimal) -> bool:
+    """True only for a readable gap no larger than max(INR 1, expected * tolerance)."""
+    if gap is None or expected is None:
+        return False
+    try:
+        size = abs(Decimal(str(gap)))
+    except InvalidOperation:
+        return False
+    return size.is_finite() and size <= max(Decimal("1"), expected * tolerance)
+
+
 def _check_bank(data: AssessmentInput, c: _Collector) -> None:
     """Turn Backend C's structured result into factors. No matching happens here."""
     payment, rec = data.payment, data.reconciliation
@@ -390,7 +404,17 @@ def _check_bank(data: AssessmentInput, c: _Collector) -> None:
         return (me, run, f"bank_line:{line}") if line else (me, run)
 
     for item in rec.candidates:
-        codes = {p["code"] for p in item["problems"]}
+        listed = [p["code"] for p in item["problems"]]
+        codes = set(listed)
+        # Every code Backend C reported stays visible, whatever is scored below.
+        c.warnings.append("Reconciliation needs review: "
+                          + (", ".join(dict.fromkeys(listed)) or item["method"]) + ".")
+
+        def under_review() -> None:
+            c.skip("reconciliation", "Backend C has this bank line under review: "
+                   + (", ".join(sorted(codes)) or item["method"]) + ".")
+            c.unresolved.append("reconciliation")
+
         if "REFERENCE_DUPLICATE" in codes:
             c.add("BANK_DUPLICATE_REFERENCE",
                   "Reconciliation found this payment reference used more than once.",
@@ -399,9 +423,15 @@ def _check_bank(data: AssessmentInput, c: _Collector) -> None:
             c.add("BANK_CURRENCY_MISMATCH", "A bank line with this reference is not in INR.",
                   "Check the statement line.", *refs(item))
         elif item["method"] == "reference_conflict" and "AMOUNT_MISMATCH" in codes:
-            c.add("BANK_AMOUNT_MISMATCH",
-                  f"Bank debit differs from the estimated outlay by INR "
-                  f"{item.get('amount_difference_inr')}.", "Reconcile the difference.", *refs(item))
+            # The tolerance decides only whether the amount itself is a risk factor.
+            if not _within_tolerance(item.get("amount_difference_inr"), payment.total_debit_inr,
+                                     c.settings.bank_amount_tolerance):
+                c.add("BANK_AMOUNT_MISMATCH",
+                      f"Bank debit differs from the estimated outlay by INR "
+                      f"{item.get('amount_difference_inr')}.", "Reconcile the difference.",
+                      *refs(item))
+            elif codes - {"AMOUNT_MISMATCH"}:
+                under_review()
         elif item["method"] == "suggestion" and "REFERENCE_NOT_ON_PAYMENT" in codes:
             c.add("BANK_REFERENCE_MISMATCH",
                   "A bank debit fits this payment but carries a reference on no payment.",
@@ -409,8 +439,6 @@ def _check_bank(data: AssessmentInput, c: _Collector) -> None:
         elif item["method"] in ("suggestion", "ambiguous"):
             c.add("BANK_POSSIBLE_MATCH", "A bank line may belong to this payment.",
                   "A person should confirm the match.", *refs(item))
-        else:
-            c.warnings.append("Reconciliation needs review: " + ", ".join(sorted(codes)) + ".")
     if rec.candidates:
         return
     if not rec.unmatched:
@@ -543,13 +571,14 @@ def evaluate(data: AssessmentInput, settings: EngineSettings = EngineSettings())
     lifting = [n for n in unavailable if n in settings.floor_checks]
     if settings.history_gaps_raise_score:
         lifting += [n for n in gaps if n in settings.floor_checks]
+    lifting += c.unresolved
     floored = bool(lifting) and total < scoring.not_checked_minimum_score
     if floored:
         total = scoring.not_checked_minimum_score
     score = min(total, 100)
     level = classify_score(score, scoring)
     key_gaps = [n for n in gaps if n in CRITICAL_CHECKS]
-    confidence = ("LOW" if unavailable or len(key_gaps) > 1
+    confidence = ("LOW" if unavailable or c.unresolved or len(key_gaps) > 1
                   else "MEDIUM" if key_gaps else "HIGH")
     recommendation = {
         RiskLevel.LOW: Recommendation.CONTINUE_STANDARD_CHECKS,

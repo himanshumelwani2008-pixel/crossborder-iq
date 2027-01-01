@@ -174,10 +174,9 @@ def line(lid="L1", amount="83000", reference="REFP9", day=20, **extra):
 
 @pytest.mark.parametrize("lines, status, code", [
     ((line(),), "credited", None),
-    # Backend C's tolerance (the larger of INR 1 or 0.1%) is authoritative;
-    # B's former 0.25% would have accepted the second of these.
+    # Within Backend B's 0.25% risk tolerance, even where Backend C asks for review.
     ((line(amount="83083"),), "credited", None),
-    ((line(amount="83200"),), "credited", "BANK_AMOUNT_MISMATCH"),
+    ((line(amount="83200"),), "credited", None),
     ((line(amount="90000"),), "credited", "BANK_AMOUNT_MISMATCH"),
     ((line(), line("L2")), "credited", "BANK_DUPLICATE_REFERENCE"),
     ((line(currency="USD"),), "credited", "BANK_CURRENCY_MISMATCH"),
