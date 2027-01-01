@@ -227,6 +227,28 @@ unchanged, **including codes Backend A does not know**. Tests check that the ada
 return the same objects as Backend B's HTTP clients, on the integration baseline and on
 Backend C's `backend-c/remediation` branch.
 
+### Browser access (CORS) and OpenAPI
+
+`app/integration/cors.py`: with `CBIQ_CORS_ORIGINS` set, listed origins may call the API from a
+browser. The rules:
+* methods `GET` and `POST`;
+* only `Content-Type` among request headers, so `X-Internal-Key` can never come from a browser;
+* no credentials;
+* `*` is refused.
+
+Unset means unchanged behaviour: no CORS headers. Tests: `tests/test_backend_a_cors.py`.
+
+`create_app()` corrects the generated OpenAPI in three ways (documentation only; replies are
+unchanged):
+* main-application 422 replies are described as the `{"error": ...}` body the handler really
+  sends;
+* mounted risk routes declare the `InternalKey` security scheme, 401, and Backend B's
+  404/502/503;
+* the 422 wording is fixed so the document is identical on Python 3.11 and 3.13.
+
+`scripts/export_openapi.py` writes `docs/openapi/`, and `tests/test_frontend_contract.py`
+fails on drift. Frontend guide: [frontend_backend_integration.md](frontend_backend_integration.md).
+
 ### Backend C interfaces
 
 | Item | Status (verified 2027-01-02) |

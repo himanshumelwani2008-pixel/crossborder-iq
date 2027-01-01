@@ -67,6 +67,7 @@ export CBIQ_DATA_PREFIX=priority3_
 | `CBIQ_DB_PATH` | C | `data/crossborder.db` | SQLite file |
 | `CBIQ_PRIORITY3_DIR` | C | `crossborder-iq-data/10_priority3_synthetic_data` | Priority 3 CSVs; optional |
 | `CBIQ_INTERNAL_API_KEY` | C and B (and A when mounted) | unset | Same value on both lets B read beneficiary accounts. Required by `CBIQ_RISK_ROUTES=mounted`, where it also guards every `/risk` route. Prototype service key, not production authentication |
+| `CBIQ_CORS_ORIGINS` | A (`app.main`) | unset | Exact frontend origins, comma-separated. Unset: no CORS headers. `*`, paths or malformed origins stop startup. No credentials; browsers may send only `Content-Type` |
 | `CBIQ_RISK_ROUTES` | A (`app.main`) | unset | `mounted` includes Backend B's six `/risk` routes in the main application. Unset or empty: not mounted. Any other value stops startup |
 | `CBIQ_DATA_DIR`, `CBIQ_DATA_PREFIX` | B (also `app.main` when mounted) | required, empty | Supplier and invoice reference CSVs |
 | `CBIQ_BACKEND_C_URL` | B | unset | Unset = offline CSV mode. Must start with `http://` or `https://`. Not used in mounted mode |
