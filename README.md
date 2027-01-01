@@ -44,6 +44,7 @@ Two Backend A modules are implemented:
 | Cost Engine (`backend/cost_engine.py`) | Backend A | Module 1 ready for integration | [docs/cost_engine.md](docs/cost_engine.md) |
 | Arrival Estimator (`backend/arrival_estimator.py`) | Backend A | Module 2 implemented; awaiting synthetic settlement data | [docs/arrival_estimator.md](docs/arrival_estimator.md) |
 | Provider configuration and quotes (`backend/provider_configs.py`, `backend/route_quotes.py`) | Backend A | Module 3 ready for Backend C integration (PR #3); AED/AUD/CAD pricing and the official Data package pending | [docs/backend_c_integration.md](docs/backend_c_integration.md); [docs/cost_engine.md](docs/cost_engine.md), section 18 |
+| Main application integration (`app/main.py`, `app/integration/`) | Backend A | Optional mounting of Backend B's risk routes (`CBIQ_RISK_ROUTES=mounted`) behind the prototype internal key; in-process Backend C adapters. D7 resolutions endpoint and upload access control await Backend C | [docs/backend_a_integration.md](docs/backend_a_integration.md#main-application-integration-backend-a) |
 
 ### Backend A – Cost Engine (Module 1)
 

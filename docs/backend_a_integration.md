@@ -50,6 +50,10 @@ rule and has been removed.
 Errors are `{"error": {"code", "message"}}`. The examples below were produced by
 running the code with invented test rates.
 
+`amount` is a decimal string of **ASCII digits** (`^[0-9]{1,13}(\.[0-9]{1,8})?$`).
+Digits of other scripts, such as full-width `"１０００"` or Arabic-Indic `"١٠٠٠"`, are
+`422 INVALID_REQUEST` (before 2027-01-02 they were read as 1000 and priced).
+
 ### Quote (saved)
 
 ```http
@@ -162,4 +166,91 @@ estimate, not a promise of what a payment would cost. No money moves.
 ## Arrival estimator
 
 `backend/arrival_estimator.py` is a library only; no endpoint exposes it, and no project
-or Data requirement for one was found.
+or Data requirement for one was found. With too little history it returns
+`INSUFFICIENT_DATA` and no arrival dates; it never invents one.
+
+## Main application integration (Backend A)
+
+`app/main.py` builds the application with `create_app()`; `app` is created from it, so
+`uvicorn app.main:app` is unchanged. Backend A owns this wiring and
+`app/integration/`. It does not own Backend B's risk rules or Backend C's payment,
+reconciliation or Priority 3 logic, and none of that is copied here.
+
+### Backend B's risk routes in the main application (optional)
+
+| `CBIQ_RISK_ROUTES` | Result |
+|---|---|
+| unset or empty (**default**) | Not mounted. The main application is exactly as before; run Backend B as its own service (`uvicorn --factory backend.risk_api:create_app`). |
+| `mounted` | Backend B's own router (`backend.risk_api.build_router`) is included unchanged. |
+| anything else | Startup is refused (`RiskMountError`). |
+
+When mounted, the six routes are exactly Backend B's:
+
+| Method | Path |
+|---|---|
+| POST | `/risk/assessments` |
+| GET | `/risk/assessments/{assessment_id}` |
+| GET | `/risk/assessments/{assessment_id}/explanation` |
+| GET | `/risk/payments/{payment_id}/assessments` |
+| GET | `/risk/invoices/{invoice_id}/assessments` |
+| GET | `/risk/suppliers/{supplier_id}/assessments` |
+
+Mounting needs `CBIQ_INTERNAL_API_KEY` (startup is refused without it) and
+`CBIQ_DATA_DIR`, plus optional `CBIQ_DATA_PREFIX` (Backend B's reference data, as for its
+own service). No other route changes, and none collides.
+
+**Access.** Every mounted `/risk` route requires the header `X-Internal-Key` equal to
+`CBIQ_INTERNAL_API_KEY`. A missing or wrong key is `401 {"detail": "A valid
+X-Internal-Key header is required."}`, checked before the request body. This reuses the
+project's existing service key. **It is a prototype gate for synthetic data, not
+production authentication**: there are no users, roles, key rotation or audit log. Do
+not expose the mounted routes publicly.
+
+**Error bodies.** Mounted routes keep Backend B's own bodies (`{"detail": ...}`), including
+its 422 validation body, exactly as its standalone service sends them. Tests compare the
+two. All other routes keep `{"error": {"code", "message"}}`. Unifying the two formats is
+a Backend B decision.
+
+**Payment and reconciliation adapters** (`app/integration/risk.py`) give Backend B, in
+process, exactly what Backend C's HTTP API serves it:
+
+| Adapter | Equivalent HTTP call | Unknown | Data not loaded or unreadable |
+|---|---|---|---|
+| `CatalogPaymentService` | `GET /payments/{id}` and the paged `GET /payments`, with the internal key (accounts included) | `None` (Backend B: 404) | `PaymentServiceUnavailable` (Backend B: 503) |
+| `CatalogReconciliationSource` | Backend C's own `GET /payments/{id}/reconciliation` handler | `None`: not reconciled, never confirmed | `PaymentServiceUnavailable` |
+
+Backend B's own parsers (`payment_from_mapping`, `from_view`) read the result. A view that
+cannot be trusted (wrong payment, wrong result group, missing fields, a problem code that
+is not text) is `InvalidPaymentResponse`; Backend B then reports reconciliation as
+unavailable and not checked. Nothing is repaired or guessed. Problem codes are passed on
+unchanged, **including codes Backend A does not know**. Tests check that the adapters
+return the same objects as Backend B's HTTP clients, on the integration baseline and on
+Backend C's `backend-c/remediation` branch.
+
+### Backend C interfaces
+
+| Item | Status (verified 2027-01-02) |
+|---|---|
+| `POST /payments`, Priority 3 invoice checks (D8) | On `backend-c/remediation` (`b9eae08`), **not yet on the integration branch**. Observed replies, all in `{"error": {"code", "message"}}`: 503 `DATA_UNAVAILABLE`, 422 `UNKNOWN_INVOICE`, 409 `SUPPLIER_MISMATCH`, 409 `INVOICE_CURRENCY_MISMATCH`, 409 `INVOICE_AMOUNT_MISMATCH`, 409 `DUPLICATE_PAYMENT`, and also 503 `DATA_ERROR` (unreadable Priority 3 files), which is not in the agreed list. Clients should treat any 503 as "try later" and any unknown code by its HTTP status. |
+| `LINE_ALREADY_USED`, `POSSIBLE_REPEAT_UPLOAD` | Produced by Backend C's real code on `b9eae08` and passed through unchanged. Backend B treats both as "under review" (reconciliation not checked, approved floor): **neither alone is scored as a duplicate**. |
+| D7 `POST /payments/{payment_id}/reconciliation/resolutions` | **Not implemented** anywhere (not on `b9eae08`). No schema, authentication or error codes exist, so Backend A has built nothing for it. Agreed direction: Backend A forwards and authorises callers; Backend C validates and stores. When Backend C publishes the contract, Backend A adds one route beside the existing ones, behind the same access check. |
+| Statement upload (`POST /reconciliation-runs`, `POST /reconcile`) | **No access control** on either branch. Anyone who can reach the server can upload a statement. Acceptable only for this local synthetic prototype. The authorisation context (who may upload, for which payments) is not agreed, so Backend A has added no mechanism. |
+
+**Transaction identity.** `payment_id` and `bank_line_id` are dataset-local. No real bank
+transaction ID or paying-account identifier exists in the shared data. Backend A treats
+neither ID as a bank identity, adds no identity fields and does no identity matching. It
+passes Backend C's evidence on unchanged; Backend C sends uncertain cases to review.
+
+### Service configuration
+
+| Variable | Behaviour (verified by `tests/test_backend_a_service_config.py`) |
+|---|---|
+| `CBIQ_BACKEND_C_URL` unset | Backend B's standalone service runs in **offline CSV mode** (documented Backend B behaviour). |
+| set without `http://` or `https://` | Backend B's service refuses to start. |
+| trailing slashes | Removed; a path prefix such as `http://host/api/` is kept. |
+| timeout | 5 seconds per request (Backend B's default; not configurable). |
+| unreachable, timeout or HTTP error | `503`, "No assessment was made". **No fallback to CSV** when a URL is set. |
+| no reconciliation, or an unreadable one | Reconciliation "not checked"; never a confirmation. |
+
+In mounted mode `CBIQ_BACKEND_C_URL` is not used: Backend B reads Backend C in process.
+`.env.example` lists every variable with no secrets.

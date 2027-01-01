@@ -12,6 +12,11 @@ Backend C  app/  : /quotes  /payments  /reconciliation-runs   (service 1, SQLite
 Backend B  backend/risk_*  : /risk/assessments                (service 2)
 ```
 
+Optional single-server mode (Backend A wiring, `app/integration/risk.py`): with
+`CBIQ_RISK_ROUTES=mounted`, Backend B's router is included in `app.main` behind
+`X-Internal-Key`, and Backend B reads Backend C in process. See
+[backend_a_integration.md](backend_a_integration.md#main-application-integration-backend-a).
+
 | Area | Owner | Rule |
 |---|---|---|
 | Canonical data, provider identity | Data | Read only here; data files are not committed |
@@ -42,6 +47,16 @@ export CBIQ_BACKEND_C_URL=http://127.0.0.1:8000
 
 PowerShell uses `$env:CBIQ_DATA_DIR = "..."`. API pages: `/docs` on each port.
 
+Or one server with the risk routes mounted (bash; choose your own local key, never commit it):
+
+```bash
+export CBIQ_RISK_ROUTES=mounted
+export CBIQ_INTERNAL_API_KEY=choose-a-local-value
+export CBIQ_DATA_DIR=crossborder-iq-data/10_priority3_synthetic_data
+export CBIQ_DATA_PREFIX=priority3_
+.venv/bin/uvicorn app.main:app --port 8000
+```
+
 ## Environment variables
 
 | Variable | Used by | Default | Meaning |
@@ -51,9 +66,10 @@ PowerShell uses `$env:CBIQ_DATA_DIR = "..."`. API pages: `/docs` on each port.
 | `CBIQ_QUOTE_TTL_SECONDS` | C | `900` | How long a saved quote can be used for `POST /payments`. Prototype placeholder, not a confirmed rule |
 | `CBIQ_DB_PATH` | C | `data/crossborder.db` | SQLite file |
 | `CBIQ_PRIORITY3_DIR` | C | `crossborder-iq-data/10_priority3_synthetic_data` | Priority 3 CSVs; optional |
-| `CBIQ_INTERNAL_API_KEY` | C and B | unset | Same value on both lets B read beneficiary accounts |
-| `CBIQ_DATA_DIR`, `CBIQ_DATA_PREFIX` | B | required, empty | Supplier and invoice reference CSVs |
-| `CBIQ_BACKEND_C_URL` | B | unset | Unset = offline CSV mode |
+| `CBIQ_INTERNAL_API_KEY` | C and B (and A when mounted) | unset | Same value on both lets B read beneficiary accounts. Required by `CBIQ_RISK_ROUTES=mounted`, where it also guards every `/risk` route. Prototype service key, not production authentication |
+| `CBIQ_RISK_ROUTES` | A (`app.main`) | unset | `mounted` includes Backend B's six `/risk` routes in the main application. Unset or empty: not mounted. Any other value stops startup |
+| `CBIQ_DATA_DIR`, `CBIQ_DATA_PREFIX` | B (also `app.main` when mounted) | required, empty | Supplier and invoice reference CSVs |
+| `CBIQ_BACKEND_C_URL` | B | unset | Unset = offline CSV mode. Must start with `http://` or `https://`. Not used in mounted mode |
 | `CBIQ_SCORE_URL`, `CBIQ_SCORE_PASSWORD` | B | unset | Optional anomaly model (not exercised in this work) |
 
 Without the internal key, C withholds accounts and B's beneficiary check does not run;

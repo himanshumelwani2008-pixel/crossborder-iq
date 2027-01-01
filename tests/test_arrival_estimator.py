@@ -1196,7 +1196,6 @@ class TestDateRangeLimits:
             )
 
     def test_conversion_outside_range_raises_value_error(self) -> None:
-        new_york = provider(tz="America/New_York")
         with pytest.raises(ValueError, match="outside the supported date range"):
             # India is ahead of UTC, so the last UTC moment is past 9999-12-31 there.
             processing_date_for(datetime.max.replace(tzinfo=timezone.utc), provider())
