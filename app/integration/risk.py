@@ -30,10 +30,13 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request, Security
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response
+from fastapi.routing import APIRoute
+from fastapi.security import APIKeyHeader
+from pydantic import BaseModel
 
 from app.loaders.priority3 import DataError
 from app.routers.payment_catalog import KEY_ENV_VAR
@@ -180,12 +183,45 @@ class CatalogReconciliationSource:
             raise InvalidPaymentResponse("Invalid reconciliation from Backend C.") from None
 
 
-def _require_key(request: Request) -> None:
+#: Declared as an OpenAPI security scheme ("InternalKey"). Not user authentication.
+_KEY_HEADER = APIKeyHeader(
+    name="X-Internal-Key", scheme_name="InternalKey", auto_error=False,
+    description="Server-only prototype service key (CBIQ_INTERNAL_API_KEY). Not user "
+                "authentication; never send it from a browser.")
+
+
+def _require_key(given: Optional[str] = Security(_KEY_HEADER)) -> None:
     """Refuse a request without the configured internal key. Same reply for missing and wrong."""
     expected = os.getenv(KEY_ENV_VAR)
-    given = request.headers.get("X-Internal-Key")
     if not expected or not given or not hmac.compare_digest(given.encode(), expected.encode()):
         raise HTTPException(401, "A valid X-Internal-Key header is required.")
+
+
+class RiskError(BaseModel):
+    """Backend B's error body: ``{"detail": "..."}``."""
+
+    detail: str
+
+
+def _reply(text: str) -> dict[str, Any]:
+    return {"model": RiskError, "description": text}
+
+
+_UNAUTHORISED: dict[int | str, dict[str, Any]] = {401: _reply("Missing or wrong X-Internal-Key.")}
+_NOT_FOUND: dict[int | str, dict[str, Any]] = {404: _reply("Assessment not found.")}
+#: The errors each Backend B route raises (backend/risk_api.py build_router), for OpenAPI.
+#: Documentation only: nothing here changes a reply.
+RISK_ERRORS: dict[tuple[str, str], dict[int | str, dict[str, Any]]] = {
+    ("POST", "/risk/assessments"): {
+        404: _reply("Payment not found."),
+        502: _reply("Backend C sent a payment that could not be read. No assessment was made."),
+        503: _reply("Payment data is unavailable. No assessment was made.")},
+    ("GET", "/risk/assessments/{assessment_id}"): _NOT_FOUND,
+    ("GET", "/risk/assessments/{assessment_id}/explanation"): _NOT_FOUND,
+    ("GET", "/risk/payments/{payment_id}/assessments"): {},
+    ("GET", "/risk/invoices/{invoice_id}/assessments"): {},
+    ("GET", "/risk/suppliers/{supplier_id}/assessments"): {},
+}
 
 
 def build_risk_service() -> Any:
@@ -221,8 +257,13 @@ def mount_risk_routes(app: FastAPI, service: Any = None) -> None:
         raise RiskMountError(
             f"{MOUNT_ENV_VAR}={MOUNTED} needs {KEY_ENV_VAR}: the risk routes have no other "
             "access control, so they are not mounted without it.")
-    gated = APIRouter(dependencies=[Depends(_require_key)])
-    gated.include_router(build_router(service if service is not None else build_risk_service()))
+    router = build_router(service if service is not None else build_risk_service())
+    for route in router.routes:  # this fresh router instance only; documentation, not behaviour
+        if isinstance(route, APIRoute):
+            for method in route.methods or ():
+                route.responses = {**route.responses, **RISK_ERRORS.get((method, route.path), {})}
+    gated = APIRouter(dependencies=[Security(_require_key)], responses=_UNAUTHORISED)
+    gated.include_router(router)
     app.include_router(gated)
 
 

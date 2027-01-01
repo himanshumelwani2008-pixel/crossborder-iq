@@ -1,0 +1,3262 @@
+{
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ApiError",
+        "type": "object"
+      },
+      "ApiErrorDetail": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ApiErrorDetail",
+        "type": "object"
+      },
+      "AssessmentOut": {
+        "properties": {
+          "assessed_at": {
+            "title": "Assessed At",
+            "type": "string"
+          },
+          "assessment_id": {
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "assessment_status": {
+            "title": "Assessment Status",
+            "type": "string"
+          },
+          "checks_not_run": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Checks Not Run",
+            "type": "array"
+          },
+          "data_confidence": {
+            "title": "Data Confidence",
+            "type": "string"
+          },
+          "data_quality_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Data Quality Warnings",
+            "type": "array"
+          },
+          "input_fingerprint": {
+            "title": "Input Fingerprint",
+            "type": "string"
+          },
+          "input_snapshot": {
+            "title": "Input Snapshot",
+            "type": "string"
+          },
+          "insufficient_history": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Insufficient History",
+            "type": "array"
+          },
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "payment_id": {
+            "title": "Payment Id",
+            "type": "string"
+          },
+          "recommendation": {
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "risk_explanation": {
+            "title": "Risk Explanation",
+            "type": "string"
+          },
+          "risk_factors": {
+            "items": {
+              "$ref": "#/components/schemas/FactorOut"
+            },
+            "title": "Risk Factors",
+            "type": "array"
+          },
+          "risk_level": {
+            "title": "Risk Level",
+            "type": "string"
+          },
+          "risk_score": {
+            "title": "Risk Score",
+            "type": "integer"
+          },
+          "settings_fingerprint": {
+            "title": "Settings Fingerprint",
+            "type": "string"
+          },
+          "supplier_id": {
+            "title": "Supplier Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "payment_id",
+          "invoice_id",
+          "supplier_id",
+          "risk_score",
+          "risk_level",
+          "recommendation",
+          "risk_factors",
+          "risk_explanation",
+          "assessment_status",
+          "checks_not_run",
+          "data_quality_warnings",
+          "assessed_at",
+          "model_version",
+          "settings_fingerprint",
+          "input_fingerprint",
+          "input_snapshot",
+          "data_confidence",
+          "insufficient_history"
+        ],
+        "title": "AssessmentOut",
+        "type": "object"
+      },
+      "AssessmentRequest": {
+        "additionalProperties": false,
+        "description": "Give ``payment_id`` (Backend B looks it up) or ``payment`` (details).",
+        "properties": {
+          "documents": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documents"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "stage": {
+            "default": "monitoring",
+            "pattern": "^(monitoring|pre_payment)$",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "title": "AssessmentRequest",
+        "type": "object"
+      },
+      "BankTransaction": {
+        "description": "One debit line from a bank statement.\n\n``value_date`` and ``debit_inr`` accept anything on purpose: a bad value\nmust appear in the results as needs_review, not be dropped or guessed.",
+        "properties": {
+          "bank_line_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Bank Line Id",
+            "type": "string"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "INR",
+            "description": "Anything but INR sends the line to review.",
+            "title": "Currency"
+          },
+          "debit_inr": {
+            "title": "Debit Inr"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "value_date": {
+            "title": "Value Date"
+          }
+        },
+        "required": [
+          "bank_line_id"
+        ],
+        "title": "BankTransaction",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "enum": [
+              "INVALID_REQUEST",
+              "UNSUPPORTED_CURRENCY",
+              "PRICING_NOT_APPROVED",
+              "FX_RATE_UNAVAILABLE",
+              "FX_RATE_STALE",
+              "FX_SNAPSHOT_INVALID",
+              "PRICING_UNAVAILABLE",
+              "CONFIGURATION_INVALID"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "ExplanationOut": {
+        "properties": {
+          "assessment_id": {
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "checks_not_run": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Checks Not Run",
+            "type": "array"
+          },
+          "data_confidence": {
+            "title": "Data Confidence",
+            "type": "string"
+          },
+          "data_quality_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Data Quality Warnings",
+            "type": "array"
+          },
+          "insufficient_history": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Insufficient History",
+            "type": "array"
+          },
+          "risk_explanation": {
+            "title": "Risk Explanation",
+            "type": "string"
+          },
+          "risk_factors": {
+            "items": {
+              "$ref": "#/components/schemas/FactorOut"
+            },
+            "title": "Risk Factors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "risk_explanation",
+          "risk_factors",
+          "checks_not_run",
+          "data_quality_warnings",
+          "data_confidence",
+          "insufficient_history"
+        ],
+        "title": "ExplanationOut",
+        "type": "object"
+      },
+      "FactorOut": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recommended_action": {
+            "title": "Recommended Action",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "category",
+          "severity",
+          "weight",
+          "points",
+          "reason",
+          "recommended_action",
+          "evidence"
+        ],
+        "title": "FactorOut",
+        "type": "object"
+      },
+      "FxUsed": {
+        "description": "The rates behind a quote, in INR per 1 unit.",
+        "properties": {
+          "as_of": {
+            "description": "Date the source observed the rates. Show it to the user.",
+            "title": "As Of",
+            "type": "string"
+          },
+          "freshness_policy": {
+            "description": "not_established: no maximum FX age has been set by the Data team or the project, so the rates' age was NOT checked.",
+            "enum": [
+              "not_established",
+              "configured"
+            ],
+            "title": "Freshness Policy",
+            "type": "string"
+          },
+          "invoice_inr_rate": {
+            "title": "Invoice Inr Rate",
+            "type": "string"
+          },
+          "rate_type": {
+            "title": "Rate Type",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the Data team fetched them.",
+            "title": "Retrieved At"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stale_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a configured age limit expires; null without a freshness policy.",
+            "title": "Stale After"
+          },
+          "usd_inr_rate": {
+            "title": "Usd Inr Rate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "usd_inr_rate",
+          "invoice_inr_rate",
+          "as_of",
+          "retrieved_at",
+          "freshness_policy",
+          "stale_after",
+          "source",
+          "rate_type"
+        ],
+        "title": "FxUsed",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistoryEntry": {
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "changed_on": {
+            "format": "date",
+            "title": "Changed On",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          }
+        },
+        "required": [
+          "status",
+          "changed_at",
+          "changed_on"
+        ],
+        "title": "HistoryEntry",
+        "type": "object"
+      },
+      "Payment": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "credited_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credited Date"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "expected_debit_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deprecated alias of total_debit_inr.",
+            "readOnly": true,
+            "title": "Expected Debit Inr"
+          },
+          "expected_debit_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "priority3_synthetic_estimate",
+                  "mock_value",
+                  "quote_synthetic_estimate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Debit Source"
+          },
+          "fees_incl_gst_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fees Incl Gst Inr"
+          },
+          "fx_markup_cost_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fx Markup Cost Inr"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntry"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "invoice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Id"
+          },
+          "is_mock": {
+            "title": "Is Mock",
+            "type": "boolean"
+          },
+          "mid_market_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mid Market Rate"
+          },
+          "payment_id": {
+            "title": "Payment Id",
+            "type": "string"
+          },
+          "pricing_approval": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pricing Approval"
+          },
+          "processing_start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processing Start Date"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
+          "provider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Name"
+          },
+          "quote_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "source_generation": {
+            "enum": [
+              "priority3",
+              "mock",
+              "api"
+            ],
+            "title": "Source Generation",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
+          },
+          "total_cost_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost Inr"
+          },
+          "total_debit_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Debit Inr"
+          }
+        },
+        "required": [
+          "payment_id",
+          "source_generation",
+          "invoice_id",
+          "supplier_id",
+          "supplier_name",
+          "provider_id",
+          "provider_name",
+          "reference",
+          "amount",
+          "currency",
+          "mid_market_rate",
+          "fx_markup_cost_inr",
+          "fees_incl_gst_inr",
+          "total_cost_inr",
+          "total_debit_inr",
+          "expected_debit_source",
+          "status",
+          "sent_at",
+          "processing_start_date",
+          "credited_date",
+          "is_mock",
+          "history",
+          "expected_debit_inr"
+        ],
+        "title": "Payment",
+        "type": "object"
+      },
+      "PaymentCreate": {
+        "additionalProperties": false,
+        "description": "A payment to record from a saved quote. Costs come from that quote, never the caller.\n\n``quote_id`` and ``quote_digest`` are copied from the POST /quotes response;\ninvoice_id, amount, currency and provider_id must agree with that quote.",
+        "properties": {
+          "amount": {
+            "pattern": "^\\d{1,13}(\\.\\d{1,8})?$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "beneficiary_account": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beneficiary Account"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "invoice_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "provider_id": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "quote_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Quote Digest",
+            "type": "string"
+          },
+          "quote_id": {
+            "pattern": "^QTE-[0-9A-F]{32}$",
+            "title": "Quote Id",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "maxLength": 35,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "supplier_id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Supplier Id",
+            "type": "string"
+          },
+          "supplier_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Supplier Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quote_id",
+          "quote_digest",
+          "invoice_id",
+          "supplier_id",
+          "supplier_name",
+          "amount",
+          "currency",
+          "provider_id"
+        ],
+        "title": "PaymentCreate",
+        "type": "object"
+      },
+      "PaymentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "priority3_status": {
+            "enum": [
+              "loaded",
+              "not_configured"
+            ],
+            "title": "Priority3 Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "priority3_status",
+          "items"
+        ],
+        "title": "PaymentPage",
+        "type": "object"
+      },
+      "PaymentReconciliation": {
+        "description": "The standing position on one payment, from all saved runs.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationResult"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "confirmed": {
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationResult"
+            },
+            "title": "Confirmed",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "rules_version": {
+            "title": "Rules Version",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "statement_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement From"
+          },
+          "statement_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement To"
+          },
+          "unmatched": {
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationResult"
+            },
+            "title": "Unmatched",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "created_at",
+          "rules_version",
+          "statement_from",
+          "statement_to",
+          "confirmed",
+          "unmatched",
+          "candidates"
+        ],
+        "title": "PaymentReconciliation",
+        "type": "object"
+      },
+      "PaymentReconciliationResponse": {
+        "properties": {
+          "payment_id": {
+            "title": "Payment Id",
+            "type": "string"
+          },
+          "reconciliation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentReconciliation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Standing position across all runs; null if no run included the payment."
+          }
+        },
+        "required": [
+          "payment_id",
+          "reconciliation"
+        ],
+        "title": "PaymentReconciliationResponse",
+        "type": "object"
+      },
+      "PaymentStatus": {
+        "description": "Every status a payment can have.",
+        "enum": [
+          "CREATED",
+          "INITIATED",
+          "PROCESSING",
+          "COMPLETED",
+          "FAILED",
+          "RETURNED"
+        ],
+        "title": "PaymentStatus",
+        "type": "string"
+      },
+      "PaymentStatusResponse": {
+        "description": "What both payment endpoints send back.",
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/StatusEvent"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "is_mock": {
+            "title": "Is Mock",
+            "type": "boolean"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          }
+        },
+        "required": [
+          "payment_id",
+          "status",
+          "is_mock",
+          "history"
+        ],
+        "title": "PaymentStatusResponse",
+        "type": "object"
+      },
+      "PaymentSummary": {
+        "description": "One payment, without its history. IDs are always strings.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "credited_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credited Date"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "expected_debit_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deprecated alias of total_debit_inr.",
+            "readOnly": true,
+            "title": "Expected Debit Inr"
+          },
+          "expected_debit_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "priority3_synthetic_estimate",
+                  "mock_value",
+                  "quote_synthetic_estimate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Debit Source"
+          },
+          "fees_incl_gst_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fees Incl Gst Inr"
+          },
+          "fx_markup_cost_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fx Markup Cost Inr"
+          },
+          "invoice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Id"
+          },
+          "is_mock": {
+            "title": "Is Mock",
+            "type": "boolean"
+          },
+          "mid_market_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mid Market Rate"
+          },
+          "payment_id": {
+            "title": "Payment Id",
+            "type": "string"
+          },
+          "pricing_approval": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pricing Approval"
+          },
+          "processing_start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processing Start Date"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
+          "provider_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Name"
+          },
+          "quote_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "source_generation": {
+            "enum": [
+              "priority3",
+              "mock",
+              "api"
+            ],
+            "title": "Source Generation",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
+          },
+          "total_cost_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost Inr"
+          },
+          "total_debit_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Debit Inr"
+          }
+        },
+        "required": [
+          "payment_id",
+          "source_generation",
+          "invoice_id",
+          "supplier_id",
+          "supplier_name",
+          "provider_id",
+          "provider_name",
+          "reference",
+          "amount",
+          "currency",
+          "mid_market_rate",
+          "fx_markup_cost_inr",
+          "fees_incl_gst_inr",
+          "total_cost_inr",
+          "total_debit_inr",
+          "expected_debit_source",
+          "status",
+          "sent_at",
+          "processing_start_date",
+          "credited_date",
+          "is_mock",
+          "expected_debit_inr"
+        ],
+        "title": "PaymentSummary",
+        "type": "object"
+      },
+      "Problem": {
+        "properties": {
+          "code": {
+            "enum": [
+              "STATUS_NOT_ELIGIBLE",
+              "AMOUNT_MISMATCH",
+              "AMOUNT_INVALID",
+              "AMOUNT_UNKNOWN",
+              "DATE_OUT_OF_WINDOW",
+              "DATE_INVALID",
+              "DATE_UNKNOWN",
+              "REFERENCE_DUPLICATE",
+              "REFERENCE_NOT_ON_PAYMENT",
+              "REFERENCE_MISSING",
+              "CURRENCY_NOT_INR",
+              "BANK_LINE_ID_DUPLICATE",
+              "AMBIGUOUS_CANDIDATES",
+              "POSSIBLE_REPEAT_UPLOAD",
+              "LINE_ALREADY_USED"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "field"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "ProviderQuoteOut": {
+        "properties": {
+          "fixed_fee_inr": {
+            "title": "Fixed Fee Inr",
+            "type": "string"
+          },
+          "fx_markup_cost_inr": {
+            "title": "Fx Markup Cost Inr",
+            "type": "string"
+          },
+          "intermediary_fee_inr": {
+            "title": "Intermediary Fee Inr",
+            "type": "string"
+          },
+          "percentage_fee_inr": {
+            "title": "Percentage Fee Inr",
+            "type": "string"
+          },
+          "provider_id": {
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "provider_name": {
+            "title": "Provider Name",
+            "type": "string"
+          },
+          "rank": {
+            "description": "1 is the cheapest by total additional cost.",
+            "title": "Rank",
+            "type": "integer"
+          },
+          "tax_amount_inr": {
+            "title": "Tax Amount Inr",
+            "type": "string"
+          },
+          "total_additional_cost_inr": {
+            "title": "Total Additional Cost Inr",
+            "type": "string"
+          },
+          "total_fee_cost_inr": {
+            "title": "Total Fee Cost Inr",
+            "type": "string"
+          },
+          "total_rupee_outlay": {
+            "description": "Synthetic estimate, not a bank debit.",
+            "title": "Total Rupee Outlay",
+            "type": "string"
+          },
+          "true_cost_percentage": {
+            "title": "True Cost Percentage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "provider_id",
+          "provider_name",
+          "fx_markup_cost_inr",
+          "fixed_fee_inr",
+          "percentage_fee_inr",
+          "intermediary_fee_inr",
+          "tax_amount_inr",
+          "total_fee_cost_inr",
+          "total_additional_cost_inr",
+          "total_rupee_outlay",
+          "true_cost_percentage"
+        ],
+        "title": "ProviderQuoteOut",
+        "type": "object"
+      },
+      "QuoteRequest": {
+        "additionalProperties": false,
+        "description": "The invoice to price. The caller never supplies exchange rates.",
+        "properties": {
+          "amount": {
+            "description": "Invoice amount as a decimal string of ASCII digits, above zero.",
+            "examples": [
+              "1000.00"
+            ],
+            "pattern": "^[0-9]{1,13}(\\.[0-9]{1,8})?$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "examples": [
+              "USD"
+            ],
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "invoice_id": {
+            "examples": [
+              "INV-EXAMPLE"
+            ],
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Invoice Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "amount",
+          "currency"
+        ],
+        "title": "QuoteRequest",
+        "type": "object"
+      },
+      "QuoteResponse": {
+        "description": "The quote as saved. POST /payments refers to it by quote_id and quote_digest.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "cheapest_provider_id": {
+            "title": "Cheapest Provider Id",
+            "type": "string"
+          },
+          "confirmed": {
+            "const": false,
+            "default": false,
+            "description": "Always false: no quote is Data-team approved.",
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "data_is_synthetic": {
+            "const": true,
+            "default": true,
+            "title": "Data Is Synthetic",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "description": "After this, POST /payments refuses the quote. Prototype validity window, not a price guarantee.",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "fx": {
+            "$ref": "#/components/schemas/FxUsed"
+          },
+          "gst_rate_on_fees": {
+            "title": "Gst Rate On Fees",
+            "type": "string"
+          },
+          "invoice_id": {
+            "title": "Invoice Id",
+            "type": "string"
+          },
+          "most_expensive_provider_id": {
+            "title": "Most Expensive Provider Id",
+            "type": "string"
+          },
+          "pricing_approval": {
+            "const": "project_supported_unconfirmed",
+            "description": "Backend A's status. Pricing is produced by project decision; no currency has explicit Data-team approval.",
+            "title": "Pricing Approval",
+            "type": "string"
+          },
+          "quote_digest": {
+            "description": "SHA-256 of the saved quote. Detects a changed record; it is not a signature and guarantees nothing about payment.",
+            "title": "Quote Digest",
+            "type": "string"
+          },
+          "quote_id": {
+            "description": "Identifies this saved, unchangeable quote.",
+            "title": "Quote Id",
+            "type": "string"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderQuoteOut"
+            },
+            "title": "Quotes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "invoice_id",
+          "amount",
+          "currency",
+          "fx",
+          "gst_rate_on_fees",
+          "quotes",
+          "cheapest_provider_id",
+          "most_expensive_provider_id",
+          "pricing_approval",
+          "quote_id",
+          "created_at",
+          "expires_at",
+          "quote_digest"
+        ],
+        "title": "QuoteResponse",
+        "type": "object"
+      },
+      "ReconcileRequest": {
+        "properties": {
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/BankTransaction"
+            },
+            "maxItems": 10000,
+            "title": "Transactions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "transactions"
+        ],
+        "title": "ReconcileRequest",
+        "type": "object"
+      },
+      "ReconcileResponse": {
+        "properties": {
+          "is_mock": {
+            "title": "Is Mock",
+            "type": "boolean"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "matched",
+                "needs_review",
+                "unmatched_payment",
+                "unmatched_bank_transaction"
+              ]
+            },
+            "title": "Summary",
+            "type": "object"
+          },
+          "thresholds_are_provisional": {
+            "title": "Thresholds Are Provisional",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_mock",
+          "thresholds_are_provisional",
+          "summary",
+          "results"
+        ],
+        "title": "ReconcileResponse",
+        "type": "object"
+      },
+      "ReconciliationResult": {
+        "properties": {
+          "amount_difference_inr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Difference Inr"
+          },
+          "bank_line_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Line Id"
+          },
+          "candidate_payment_ids": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Candidate Payment Ids",
+            "type": "array"
+          },
+          "days_after_initiation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days After Initiation"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "name_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Score"
+          },
+          "payment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Id"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "result": {
+            "enum": [
+              "matched",
+              "needs_review",
+              "unmatched_payment",
+              "unmatched_bank_transaction"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "method",
+          "explanation",
+          "bank_line_id",
+          "payment_id",
+          "candidate_payment_ids",
+          "amount_difference_inr",
+          "days_after_initiation",
+          "name_score",
+          "problems"
+        ],
+        "title": "ReconciliationResult",
+        "type": "object"
+      },
+      "RiskError": {
+        "description": "Backend B's error body: ``{\"detail\": \"...\"}``.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "RiskError",
+        "type": "object"
+      },
+      "Run": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "is_mock": {
+            "title": "Is Mock",
+            "type": "boolean"
+          },
+          "payment_source": {
+            "enum": [
+              "mock",
+              "priority3",
+              "api"
+            ],
+            "title": "Payment Source",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "rules_version": {
+            "title": "Rules Version",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "statement_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement From"
+          },
+          "statement_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement To"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "matched",
+                "needs_review",
+                "unmatched_payment",
+                "unmatched_bank_transaction"
+              ]
+            },
+            "title": "Summary",
+            "type": "object"
+          },
+          "thresholds_are_provisional": {
+            "title": "Thresholds Are Provisional",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run_id",
+          "created_at",
+          "rules_version",
+          "payment_source",
+          "statement_from",
+          "statement_to",
+          "is_mock",
+          "thresholds_are_provisional",
+          "summary",
+          "results"
+        ],
+        "title": "Run",
+        "type": "object"
+      },
+      "RunRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "payment_source": {
+            "enum": [
+              "mock",
+              "priority3",
+              "api"
+            ],
+            "title": "Payment Source",
+            "type": "string"
+          },
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/BankTransaction"
+            },
+            "maxItems": 10000,
+            "title": "Transactions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "transactions",
+          "payment_source"
+        ],
+        "title": "RunRequest",
+        "type": "object"
+      },
+      "StatusEvent": {
+        "description": "One line of a payment's history.",
+        "properties": {
+          "changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          }
+        },
+        "required": [
+          "status",
+          "changed_at",
+          "reason"
+        ],
+        "title": "StatusEvent",
+        "type": "object"
+      },
+      "StatusUpdate": {
+        "description": "What the caller sends to change a status.",
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "StatusUpdate",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "InternalKey": {
+        "description": "Server-only prototype service key (CBIQ_INTERNAL_API_KEY). Not user authentication; never send it from a browser.",
+        "in": "header",
+        "name": "X-Internal-Key",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "title": "CrossBorder IQ API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "description": "Report that the server is running.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Check Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check"
+      }
+    },
+    "/payments": {
+      "get": {
+        "operationId": "list_payments_payments_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PaymentStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "supplier_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Supplier Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "invoice_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invoice Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_generation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "priority3",
+                    "mock",
+                    "api"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Generation"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Invalid request (INVALID_REQUEST)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Payments",
+        "tags": [
+          "payment records"
+        ]
+      },
+      "post": {
+        "description": "Record a payment from a saved quote (quote_id and quote_digest from POST /quotes).\n\nThe saved quote's amounts are recorded as they were quoted; nothing is priced\nagain. Refused: unknown, changed, expired or already used quotes, a request that\ndoes not match the quote, and currencies whose pricing is no longer enabled.\nNo money moves.",
+        "operationId": "create_payment_payments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Payment",
+        "tags": [
+          "payment records"
+        ]
+      }
+    },
+    "/payments/{payment_id}": {
+      "get": {
+        "operationId": "read_payment_payments__payment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "title": "Payment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Invalid request (INVALID_REQUEST)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read Payment",
+        "tags": [
+          "payment records"
+        ]
+      }
+    },
+    "/payments/{payment_id}/reconciliation": {
+      "get": {
+        "operationId": "read_payment_reconciliation_payments__payment_id__reconciliation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReconciliationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Invalid request (INVALID_REQUEST)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read Payment Reconciliation",
+        "tags": [
+          "reconciliation"
+        ]
+      }
+    },
+    "/payments/{payment_id}/status": {
+      "get": {
+        "operationId": "read_status_payments__payment_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Invalid request (INVALID_REQUEST)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Read Status",
+        "tags": [
+          "payments"
+        ]
+      },
+      "post": {
+        "operationId": "write_status_payments__payment_id__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Write Status",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/quotes": {
+      "post": {
+        "description": "Rank every provider's synthetic quote for one invoice, cheapest first, and save it.\n\nOnly currencies Backend A prices are quoted (USD, EUR, JPY today); none is\nData-team approved, so ``confirmed`` is always false.",
+        "operationId": "create_quote_quotes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuoteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "INVALID_REQUEST": {
+                    "value": {
+                      "error": {
+                        "code": "INVALID_REQUEST",
+                        "message": "Invalid request: amount"
+                      }
+                    }
+                  },
+                  "UNSUPPORTED_CURRENCY": {
+                    "value": {
+                      "error": {
+                        "code": "UNSUPPORTED_CURRENCY",
+                        "message": "Unsupported currency 'XYZ'."
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request or currency cannot be quoted"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "CONFIGURATION_INVALID": {
+                    "value": {
+                      "error": {
+                        "code": "CONFIGURATION_INVALID",
+                        "message": "CBIQ_FX_MAX_AGE_HOURS must be a whole number of hours"
+                      }
+                    }
+                  },
+                  "FX_RATE_STALE": {
+                    "value": {
+                      "error": {
+                        "code": "FX_RATE_STALE",
+                        "message": "Only when CBIQ_FX_MAX_AGE_HOURS is configured"
+                      }
+                    }
+                  },
+                  "FX_RATE_UNAVAILABLE": {
+                    "value": {
+                      "error": {
+                        "code": "FX_RATE_UNAVAILABLE",
+                        "message": "EUR/INR rate is missing"
+                      }
+                    }
+                  },
+                  "FX_SNAPSHOT_INVALID": {
+                    "value": {
+                      "error": {
+                        "code": "FX_SNAPSHOT_INVALID",
+                        "message": "The FX snapshot base currency must be INR."
+                      }
+                    }
+                  },
+                  "PRICING_NOT_APPROVED": {
+                    "value": {
+                      "error": {
+                        "code": "PRICING_NOT_APPROVED",
+                        "message": "GBP provider pricing is not approved"
+                      }
+                    }
+                  },
+                  "PRICING_UNAVAILABLE": {
+                    "value": {
+                      "error": {
+                        "code": "PRICING_UNAVAILABLE",
+                        "message": "Provider pricing is not available"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Pricing or a rate is not available. No quotes are returned"
+          }
+        },
+        "summary": "Create Quote",
+        "tags": [
+          "quotes"
+        ]
+      }
+    },
+    "/reconcile": {
+      "post": {
+        "description": "Preview against the three mock payments. Nothing is saved.",
+        "operationId": "reconcile_statement_reconcile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconcileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Invalid request (INVALID_REQUEST)"
+          }
+        },
+        "summary": "Reconcile Statement",
+        "tags": [
+          "reconciliation"
+        ]
+      }
+    },
+    "/reconciliation-runs": {
+      "post": {
+        "description": "Reconcile a statement against one payment source and save the result.",
+        "operationId": "create_run_reconciliation_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Invalid request (INVALID_REQUEST)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Create Run",
+        "tags": [
+          "reconciliation"
+        ]
+      }
+    },
+    "/reconciliation-runs/{run_id}": {
+      "get": {
+        "operationId": "read_run_reconciliation_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Run"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Invalid request (INVALID_REQUEST)"
+          }
+        },
+        "summary": "Read Run",
+        "tags": [
+          "reconciliation"
+        ]
+      }
+    },
+    "/risk/assessments": {
+      "post": {
+        "operationId": "create_risk_assessments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Missing or wrong X-Internal-Key."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Payment not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RiskError"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Backend C sent a payment that could not be read. No assessment was made."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Payment data is unavailable. No assessment was made."
+          }
+        },
+        "security": [
+          {
+            "InternalKey": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/risk/assessments/{assessment_id}": {
+      "get": {
+        "operationId": "read_risk_assessments__assessment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Missing or wrong X-Internal-Key."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Assessment not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "InternalKey": []
+          }
+        ],
+        "summary": "Read",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/risk/assessments/{assessment_id}/explanation": {
+      "get": {
+        "operationId": "explanation_risk_assessments__assessment_id__explanation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Missing or wrong X-Internal-Key."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Assessment not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "InternalKey": []
+          }
+        ],
+        "summary": "Explanation",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/risk/invoices/{invoice_id}/assessments": {
+      "get": {
+        "operationId": "invoice_history_risk_invoices__invoice_id__assessments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssessmentOut"
+                  },
+                  "title": "Response Invoice History Risk Invoices  Invoice Id  Assessments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Missing or wrong X-Internal-Key."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "InternalKey": []
+          }
+        ],
+        "summary": "Invoice History",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/risk/payments/{payment_id}/assessments": {
+      "get": {
+        "operationId": "payment_history_risk_payments__payment_id__assessments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payment_id",
+            "required": true,
+            "schema": {
+              "title": "Payment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssessmentOut"
+                  },
+                  "title": "Response Payment History Risk Payments  Payment Id  Assessments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Missing or wrong X-Internal-Key."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "InternalKey": []
+          }
+        ],
+        "summary": "Payment History",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/risk/suppliers/{supplier_id}/assessments": {
+      "get": {
+        "operationId": "supplier_history_risk_suppliers__supplier_id__assessments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "supplier_id",
+            "required": true,
+            "schema": {
+              "title": "Supplier Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssessmentOut"
+                  },
+                  "title": "Response Supplier History Risk Suppliers  Supplier Id  Assessments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskError"
+                }
+              }
+            },
+            "description": "Missing or wrong X-Internal-Key."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "InternalKey": []
+          }
+        ],
+        "summary": "Supplier History",
+        "tags": [
+          "risk"
+        ]
+      }
+    }
+  }
+}

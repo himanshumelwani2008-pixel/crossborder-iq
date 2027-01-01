@@ -1,7 +1,10 @@
 """Entry point of the CrossBorder IQ backend."""
 
+from typing import Any
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import Response
 
 from app.errors import error
@@ -35,6 +38,17 @@ def create_app() -> FastAPI:
         fields = sorted({str(e["loc"][-1]) for e in problem.errors()})
         return error(422, "INVALID_REQUEST", "Invalid request: " + ", ".join(fields))
 
+    def openapi() -> dict[str, Any]:
+        """FastAPI's schema, with each main-application 422 described as the body the
+        handler above really sends (``ApiError``), not FastAPI's default."""
+        if application.openapi_schema is None:
+            schema = get_openapi(title=application.title, version=application.version,
+                                 routes=application.routes)
+            application.openapi_schema = _describe_validation_errors(schema)
+        return application.openapi_schema
+
+    application.openapi = openapi  # type: ignore[method-assign]
+
     @application.get("/health")
     def health_check() -> dict[str, str]:
         """Report that the server is running."""
@@ -44,4 +58,33 @@ def create_app() -> FastAPI:
 
 
 # The application object. Uvicorn (the web server) looks for this name.
+_DEFAULT_422 = "#/components/schemas/HTTPValidationError"
+_API_ERROR = "#/components/schemas/ApiError"
+
+
+def _describe_validation_errors(schema: dict[str, Any]) -> dict[str, Any]:
+    for path, operations in schema.get("paths", {}).items():
+        if risk.is_risk_path(path):
+            # Backend B's routes send FastAPI's default body, and POST /risk/assessments also
+            # sends {"detail": "<text>"} for a request it refuses after validation.
+            create = operations.get("post", {}) if path == "/risk/assessments" else {}
+            body = create.get("responses", {}).get("422", {}).get("content", {}).get(
+                "application/json", {})
+            if body.get("schema", {}).get("$ref") == _DEFAULT_422:
+                body["schema"] = {"anyOf": [{"$ref": _DEFAULT_422},
+                                            {"$ref": "#/components/schemas/RiskError"}]}
+            continue
+        for operation in operations.values():
+            content = operation.get("responses", {}).get("422", {}).get("content", {})
+            body = content.get("application/json", {}).get("schema", {})
+            if body.get("$ref") == _DEFAULT_422:
+                body["$ref"] = _API_ERROR
+                operation["responses"]["422"]["description"] = "Invalid request (INVALID_REQUEST)"
+    components = schema.get("components", {}).get("schemas", {})
+    if not any(_DEFAULT_422 in str(ops) for ops in schema.get("paths", {}).values()):
+        components.pop("HTTPValidationError", None)
+        components.pop("ValidationError", None)
+    return schema
+
+
 app = create_app()
