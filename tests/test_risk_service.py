@@ -1,7 +1,7 @@
 """Service, history, CSV loading, Backend C and scoring clients. Synthetic data."""
 
 import json
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from decimal import Decimal as D
 
 import pytest
