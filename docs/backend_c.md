@@ -27,7 +27,7 @@ COMPLETED, FAILED or RETURNED; COMPLETED to RETURNED. FAILED and RETURNED need a
 Priority 3 records are read only. Mock payment statuses live in memory; created payments and
 runs are in SQLite.
 
-## Reconciliation rules (`c-rules-1.0`, provisional)
+## Reconciliation rules (`c-rules-1.1`, provisional)
 Reference first. A match needs an eligible status, amount within the larger of INR 1 or 0.1%,
 and a debit 0 to 5 days after initiation. One line matches at most one payment in a run.
 Duplicates and ambiguity go to review. Without a reference there are suggestions only. Non-INR
@@ -167,7 +167,7 @@ POST /reconciliation-runs
 {
  "run_id": "RUN-649C5159EA5A40C8",
  "created_at": "2026-12-31T21:50:10.954215Z",
- "rules_version": "c-rules-1.0",
+ "rules_version": "c-rules-1.1",
  "payment_source": "api",
  "statement_from": "2026-12-31",
  "statement_to": "2026-12-31",
@@ -223,7 +223,7 @@ GET /payments/PAY-9B79821518EA/reconciliation
  "reconciliation": {
   "run_id": "RUN-649C5159EA5A40C8",
   "created_at": "2026-12-31T21:50:10.954215Z",
-  "rules_version": "c-rules-1.0",
+  "rules_version": "c-rules-1.1",
   "statement_from": "2026-12-31",
   "statement_to": "2026-12-31",
   "confirmed": [],
@@ -258,3 +258,49 @@ GET /payments/PAY-9B79821518EA/reconciliation
  }
 }
 ```
+
+## Evidence across runs (`c-rules-1.1`)
+
+`GET /payments/{id}/reconciliation` takes every saved run into account. Saved runs never change.
+
+* Same debit: date, amount, reference and description all agree. Line IDs may differ.
+* A confirmed payment that later shows another debit with its reference has an empty `confirmed`.
+  Both debits are in `candidates` with `REFERENCE_DUPLICATE`.
+* After a confirmation, these later rows also empty `confirmed`, with their own codes kept:
+  a row with the payment's reference that is non-INR or has an unreadable amount or date;
+  the reference on two lines of one statement; a blank or unknown reference row that fits
+  the payment (unless it may belong to a payment still awaiting its debit, or repeats another
+  payment's confirmed debit). The confirmed debit is returned with `POSSIBLE_REPEAT_UPLOAD`.
+* A debit that confirmed one payment cannot confirm another (same date, amount and description).
+* Rejected uploads that named a payment stay in `candidates`, also beside a confirmation.
+* Suggestions and ambiguous lines (no usable reference) come from the newest run that had any.
+* There is no way to resolve a review yet; a conflict stays, even after a mistyped row.
+
+Two problem codes are added to the original 13:
+
+| Code | Meaning |
+|---|---|
+| `POSSIBLE_REPEAT_UPLOAD` | cannot tell whether a later row is a repeat or a second debit |
+| `LINE_ALREADY_USED` | may be a debit that already confirmed another payment |
+
+### Runs saved before this version
+
+Line contents were not stored, so no later row can be proven to be the same debit. A payment
+confirmed before the upgrade stays confirmed until its debit appears again, then goes to review.
+For `priority3` and `mock` runs only the statement date range is known, so a new match for another
+payment dated inside it also goes to review. The upgrade only adds two tables; back up the database.
+
+### Priority 3 invoices at payment creation
+
+An `invoice_id` that reads as `P3INV<digits>` (ignoring case, spaces, punctuation and invisible
+characters) is checked against the Data team's files before a payment is recorded:
+
+| Response | When |
+|---|---|
+| 503 `DATA_UNAVAILABLE` / `DATA_ERROR` | the files are not set up or cannot be read |
+| 409 `DUPLICATE_PAYMENT` | the invoice already has a live payment, here or in the files |
+| 422 `UNKNOWN_INVOICE` | not in the invoice file |
+| 409 `SUPPLIER_MISMATCH`, `INVOICE_CURRENCY_MISMATCH`, `INVOICE_AMOUNT_MISMATCH` | differs from the invoice file |
+
+The stored invoice ID, supplier ID and supplier name come from the files. Other invoice IDs behave
+as before; whether two suppliers may share an invoice number is still undecided.

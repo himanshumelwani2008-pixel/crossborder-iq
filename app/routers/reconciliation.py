@@ -59,4 +59,6 @@ def read_payment_reconciliation(payment_id: str):
     if payment is None:
         return error(404, "NOT_FOUND", f"Payment {payment_id} does not exist")
     return {"payment_id": payment_id,
-            "reconciliation": reconciliation_runs.latest_for(payment_id)}
+            "reconciliation": reconciliation_runs.latest_for(
+                payment_id,
+                payment.sent_at.date().isoformat() if payment.sent_at else None)}

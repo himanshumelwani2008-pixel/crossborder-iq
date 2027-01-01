@@ -139,7 +139,7 @@ def test_account_needs_the_internal_key(monkeypatch):
 def test_matched_run_is_saved_and_retrievable():
     payment = initiated()
     saved = run([line(payment)])
-    assert saved["rules_version"] == "c-rules-1.0"
+    assert saved["rules_version"] == "c-rules-1.1"
     assert saved["summary"]["matched"] == 1
     assert client.get(f"/reconciliation-runs/{saved['run_id']}").json() == saved
     view = latest(payment["payment_id"])
@@ -147,15 +147,16 @@ def test_matched_run_is_saved_and_retrievable():
     assert view["unmatched"] == [] and view["candidates"] == []
 
 
-def test_latest_run_wins_and_history_is_kept():
+def test_a_second_debit_in_a_later_run_removes_confirmation_and_keeps_history():
     payment = initiated()
     first = run([line(payment)])
     second = run([line(payment, debit_inr="1.00")])
     view = latest(payment["payment_id"])
     assert view["run_id"] == second["run_id"] and view["confirmed"] == []
     codes = {p["code"] for r in view["candidates"] for p in r["problems"]}
-    assert codes == {"AMOUNT_MISMATCH"}
-    assert client.get(f"/reconciliation-runs/{first['run_id']}").status_code == 200
+    assert codes == {"AMOUNT_MISMATCH", "REFERENCE_DUPLICATE"}
+    kept = client.get(f"/reconciliation-runs/{first['run_id']}").json()
+    assert [r["result"] for r in kept["results"]] == ["matched"]
 
 
 @pytest.mark.parametrize("changes, code", [
