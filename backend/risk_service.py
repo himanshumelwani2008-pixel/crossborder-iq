@@ -199,6 +199,8 @@ class RiskService:
         flag, note = None, None
         if self.scorer is None:
             note = "Anomaly model not configured; rules only."
+        elif payment.pricing_approval:
+            note = "Anomaly model not called: it would use unconfirmed demo pricing."
         else:
             features = build_features(payment, invoice, supplier,
                                       self.purpose_codes.get(payment.invoice_id))

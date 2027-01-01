@@ -10,6 +10,7 @@ invoices and bank lines, which have no agreed owner yet. Both are read-only.
 from __future__ import annotations
 
 import csv
+import http.client
 import json
 import os
 import urllib.error
@@ -153,6 +154,7 @@ def payment_from_mapping(row: Mapping[str, Any]) -> PaymentData:
         beneficiary_account=text("beneficiary_account"),
         sent_at=_instant(sent) if sent else None,
         status=text("status"), provider_id=text("provider_id"),
+        pricing_approval=text("pricing_approval"),
         **{name: number(name) for name in _DECIMALS},
     )
 
@@ -250,7 +252,7 @@ class HttpPaymentService:
     def _get(self, path: str) -> Optional[Any]:
         try:
             status, body = self._fetch(self._base + path, self._timeout)
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             raise PaymentServiceUnavailable(
                 f"Backend C unreachable ({type(error).__name__}).") from None
         if status == 404:
@@ -273,6 +275,10 @@ class HttpPaymentService:
         row = self._get("/payments/" + urllib.parse.quote(payment_id, safe=""))
         if row is None:
             return None
+        # A real record that simply has no invoice or amount (C's legacy mocks).
+        if isinstance(row, dict) and row.get("payment_id") == payment_id and self._lacks_identity(row):
+            raise ValueError(f"Payment {payment_id} has no invoice, supplier, amount or "
+                             "currency, so it cannot be assessed.")
         payment = self._parse(row)
         if payment.payment_id != payment_id:
             raise InvalidPaymentResponse("Backend C returned a different payment_id.")
@@ -317,7 +323,9 @@ class HttpReconciliationSource:
         if body is None:
             return None
         try:
+            if body["payment_id"] != payment_id:
+                raise ValueError("different payment_id")
             view = body["reconciliation"]
-            return None if view is None else from_view(view)
+            return None if view is None else from_view(view, payment_id)
         except (KeyError, TypeError, ValueError):
             raise InvalidPaymentResponse("Invalid reconciliation from Backend C.") from None

@@ -31,16 +31,26 @@ class Reconciliation:
     candidates: tuple[Mapping[str, Any], ...] = ()
 
 
-def from_view(view: Mapping[str, Any]) -> Reconciliation:
+_EXPECTED = {"confirmed": "matched", "unmatched": "unmatched_payment",
+             "candidates": "needs_review"}
+
+
+def from_view(view: Mapping[str, Any], payment_id: str) -> Reconciliation:
     """Parse C's ``reconciliation`` object. Raises KeyError/TypeError/ValueError."""
     def day(value: Any) -> Optional[date]:
         return date.fromisoformat(value) if value else None
 
     groups = {}
-    for name in ("confirmed", "unmatched", "candidates"):
+    for name, expected in _EXPECTED.items():
         items = tuple(view[name])
         for item in items:
-            item["result"], item["method"], [p["code"] for p in item["problems"]]
+            item["method"], [p["code"] for p in item["problems"]]
+            if item["result"] != expected:
+                raise ValueError(f"{name} holds a result other than {expected}")
+            about_us = (payment_id in item["candidate_payment_ids"] if name == "candidates"
+                        else item["payment_id"] == payment_id)
+            if not about_us:
+                raise ValueError(f"{name} holds another payment's result")
         groups[name] = items
     return Reconciliation(
         str(view["run_id"]), str(view["rules_version"]),

@@ -8,7 +8,7 @@ import pytest
 
 from backend.risk_bank import reconcile_locally
 from backend.risk_engine import (
-    AssessmentInput, EngineSettings, evaluate, unmatched_bank_lines,
+    AssessmentInput, EngineSettings, evaluate,
 )
 from backend.risk_models import InvoiceRecord, RiskLevel
 from backend.risk_records import BankLine, PaymentData, SupplierData
@@ -202,13 +202,6 @@ def test_weights_and_thresholds_are_configurable():
     settings = EngineSettings(weights={"MISSING_DOCUMENTS": 85})
     result = evaluate(base(documents=()), settings)
     assert result.risk_level == RiskLevel.CRITICAL
-
-
-def test_unmatched_bank_lines_are_listed():
-    lines = (line(), line("L2", reference="SALARY1"), line("L3", reference=""))
-    found = unmatched_bank_lines(lines, (payment(),))
-    assert [item.line_id for item in found] == ["L2", "L3"]
-    assert unmatched_bank_lines((), ()) == ()
 
 
 @pytest.mark.parametrize("bad", [

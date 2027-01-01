@@ -27,7 +27,7 @@ from backend.risk_bank import Reconciliation
 from backend.risk_reconciliation import (
     reference_key,
 )
-from backend.risk_records import BankLine, PaymentData, SupplierData
+from backend.risk_records import PaymentData, SupplierData
 from backend.risk_rules import (
     _account_key, check_beneficiary_change, check_duplicate_invoice,
     check_missing_documents, check_unusual_amount,
@@ -391,9 +391,16 @@ def _within_tolerance(gap: object, expected: Optional[Decimal], tolerance: Decim
 def _check_bank(data: AssessmentInput, c: _Collector) -> None:
     """Turn Backend C's structured result into factors. No matching happens here."""
     payment, rec = data.payment, data.reconciliation
+    settled = (payment.status or "").casefold() in _SETTLED_STATUSES
+    monitoring = data.as_of is not None
     if rec is None:
-        c.warnings.append(data.reconciliation_note
-                          or "Not reconciled; no bank signals were checked.")
+        why = data.reconciliation_note or "Not reconciled; no bank signals were checked."
+        if not monitoring:
+            c.warnings.append(why)
+            return
+        c.skip("reconciliation", why)
+        if settled:  # the money should have left, and nothing confirms it
+            c.unresolved.append("reconciliation")
         return
     if rec.confirmed:
         return
@@ -439,14 +446,20 @@ def _check_bank(data: AssessmentInput, c: _Collector) -> None:
         elif item["method"] in ("suggestion", "ambiguous"):
             c.add("BANK_POSSIBLE_MATCH", "A bank line may belong to this payment.",
                   "A person should confirm the match.", *refs(item))
+        else:
+            under_review()
     if rec.candidates:
         return
     if not rec.unmatched:
         c.warnings.append("No bank debit is expected for this payment yet.")
     elif (payment.sent_at is None or rec.statement_from is None or rec.statement_to is None
           or not rec.statement_from <= payment.sent_at.date() <= rec.statement_to):
-        c.warnings.append("The bank statement does not cover this payment's date.")
-    elif (payment.status or "").casefold() in _SETTLED_STATUSES:
+        why = "The bank statement does not cover this payment's date."
+        if monitoring:
+            c.skip("reconciliation", why)
+        else:
+            c.warnings.append(why)
+    elif settled:
         c.add("BANK_UNMATCHED", "Marked settled but no bank line was found. "
               "This may be missing data, not wrongdoing.",
               "Check the statement covers this date.", me, run)
@@ -464,6 +477,9 @@ def _check_fee(data: AssessmentInput, c: _Collector) -> None:
         size = p.amount * p.mid_market_rate
         return size, p.fees_incl_gst_inr / size
 
+    if payment.pricing_approval:
+        c.warnings.append("Fee not compared: this payment uses unconfirmed demo pricing.")
+        return
     mine = size_and_rate(payment)
     if mine is None or payment.provider_id is None or data.payment_history is None:
         c.warnings.append("Fee not compared: fee data or payment history is missing.")
@@ -472,7 +488,7 @@ def _check_fee(data: AssessmentInput, c: _Collector) -> None:
     band = settings.fee_size_band
     past = []
     for p in data.payment_history:
-        if p.provider_id == payment.provider_id:
+        if p.provider_id == payment.provider_id and not p.pricing_approval:
             other = size_and_rate(p)
             if other and size / band <= other[0] <= size * band:
                 past.append(other[1])
@@ -579,7 +595,7 @@ def evaluate(data: AssessmentInput, settings: EngineSettings = EngineSettings())
     level = classify_score(score, scoring)
     key_gaps = [n for n in gaps if n in CRITICAL_CHECKS]
     confidence = ("LOW" if unavailable or c.unresolved or len(key_gaps) > 1
-                  else "MEDIUM" if key_gaps else "HIGH")
+                  else "MEDIUM" if key_gaps or "reconciliation" in not_run else "HIGH")
     recommendation = {
         RiskLevel.LOW: Recommendation.CONTINUE_STANDARD_CHECKS,
         RiskLevel.MEDIUM: Recommendation.REVIEW_REQUIRED,
@@ -600,15 +616,3 @@ def evaluate(data: AssessmentInput, settings: EngineSettings = EngineSettings())
     parts.append("This is a rule-based review priority, not a fraud probability.")
     return EngineResult(score, level, recommendation, tuple(factors), not_run, gaps, confidence,
                         tuple(dict.fromkeys(c.warnings)), " ".join(parts))
-
-
-def unmatched_bank_lines(
-    lines: tuple[BankLine, ...], payments: tuple[PaymentData, ...]
-) -> tuple[BankLine, ...]:
-    """Statement lines whose reference matches no payment.
-
-    For a person to look at. Salaries, bank charges and lines without a
-    reference appear here too, so this is not evidence of wrongdoing.
-    """
-    known = {reference_key(p.reference) for p in payments} - {""}
-    return tuple(line for line in lines if reference_key(line.reference) not in known)

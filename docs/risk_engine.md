@@ -3,10 +3,8 @@
 > Hackathon prototype using synthetic data. A flag means "a person should
 > review this". It does not prove fraud, and a low score does not prove safety.
 
-> **Bank matching changed (January 2027).** Bank factors now come from Backend C's
-> reconciliation; see [backend_b_integration.md](backend_b_integration.md), which replaces
-> any description of B's own line matching below. `risk_reconciliation.py` serves only the
-> offline evaluation script.
+> **Bank matching (January 2027).** Backend C is the only matcher; Backend B turns its
+> result into risk context. See `backend_b_integration.md`.
 
 ## Architecture
 
@@ -30,7 +28,7 @@ Backend C (payments)     Data team files (suppliers, invoices, bank lines)
 | `risk_engine.py` | All factors and the score. No storage or network |
 | `risk_history.py` | Storage interface and in-memory version |
 | `risk_sources.py` | Backend C interface, CSV loader |
-| `risk_reconciliation.py` | Offline evaluation matching only |
+| `risk_reconciliation.py` | Payment reference normalisation |
 | `risk_anomaly.py` | Data team scoring client |
 | `risk_service.py` | Gathers inputs, runs the engine, saves the result |
 | `risk_api.py` | HTTP API |
@@ -109,7 +107,6 @@ floor_checks=...)`.
 | Repeated amount | Same supplier, exact amount and currency within 365 days, seen once before (twice or more = a regular charge) | `repeated_amount_days`, `recurring_min_earlier` |
 | Fee outlier | Fee rate above 2.5 x the median of at least 5 payments, same provider, half to double the size | `fee_multiplier`, `fee_size_band` |
 | Settlement overdue | Days taken or waiting above twice the provider's 90th percentile (at least 5 days; needs 20 settled payments). After sending only | `settlement_*` |
-| Reference mismatch | Exactly one bank line that no payment claims matches the amount and date but has another reference | `bank_amount_tolerance`, `bank_date_tolerance_days` |
 | Unusual amount | Above 3 x the median, at least 5 past records | `rules` |
 
 Also: 4 or more payments to one supplier within 1 day; new country only after
@@ -141,7 +138,6 @@ already paid. Planted labels and outcome fields are never inputs.
 - Settlement days are calendar days; holidays are not considered.
 - With live data, "today" is the server's UTC date.
 - Bank statements have no currency column, so currency is assumed to be INR.
-- `unmatched_bank_lines` is a function only; it has no API route.
 - Each assessment scans all history, which is fine for a demo, not for scale.
 
 ## Examples

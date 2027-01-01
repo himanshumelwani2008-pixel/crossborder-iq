@@ -15,7 +15,7 @@ See [risk_evaluation.md](risk_evaluation.md) for before-and-after figures.
 
 - Rules were designed with sight of the labelled data.
 - A new supplier with no other evidence scores LOW; check `data_confidence`.
-- Bank matching tolerances are not independent of the answer key.
+- Bank matching belongs to Backend C. B applies 0.25% only when scoring an amount gap.
 - History is lost on restart; the API has no authentication.
 - `mypy` reports type-narrowing errors in some Backend B files.
 - The scoring client was run against the Data team's app code with the model

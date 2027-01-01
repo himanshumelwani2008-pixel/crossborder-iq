@@ -85,16 +85,10 @@ price of "off": a new supplier with no other evidence now scores LOW. Look at
 - Data team to fix: change something observable (for example the beneficiary
   country) and add that field, such as `beneficiary_country`, to payments.
 
-## Bank matching (demo answer key)
+## Bank matching
 
-| Expected | Result |
-|---|---|
-| matched (88) | 88 matched (reference, or a suggestion) |
-| needs_review (8) | 8 needs_review |
-| unmatched (6) | 6 unmatched |
-
-The right payment was chosen for 96 of 96. **Not independent:** the 2% and 7%
-tolerances were chosen after reading the key's explanation column.
+Backend B no longer matches bank lines, so it reports no matching figures. Matching is
+evaluated by Backend C (`scripts/evaluate_reconciliation.py`).
 
 ## Reproduce
 

@@ -66,13 +66,16 @@ class PaymentData:
     fees_incl_gst_inr: Optional[Decimal] = None
     total_cost_inr: Optional[Decimal] = None
     credited_date: Optional[date] = None
+    #: Set by Backend C on payments priced from unconfirmed demo quotes.
+    pricing_approval: Optional[str] = None
 
     def __post_init__(self) -> None:
         for name in ("payment_id", "invoice_id", "supplier_id"):
             _require_id(getattr(self, name), name)
         _require_amount(self.amount, "amount")
         _require_currency(self.currency)
-        for name in ("reference", "beneficiary_account", "status", "provider_id"):
+        for name in ("reference", "beneficiary_account", "status", "provider_id",
+                     "pricing_approval"):
             _optional_text(getattr(self, name), name)
         for name in ("total_debit_inr", "mid_market_rate"):
             if getattr(self, name) is not None:

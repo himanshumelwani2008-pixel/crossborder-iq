@@ -2,7 +2,7 @@
 
     python -m backend.risk_evaluate path/to/crossborder-iq-data
 
-Read-only. Labels and the bank answer key are used only here, to score
+Read-only. Labels are used only here, to score
 results after the engine has run.
 
 A payment counts as "sent to review" when its score reaches the MEDIUM
@@ -21,7 +21,6 @@ from pathlib import Path
 
 from backend.risk_engine import EngineSettings
 from backend.risk_history import InMemoryAssessmentRepository
-from backend.risk_reconciliation import match_statement
 from backend.risk_service import RiskService
 from backend.risk_sources import load_dataset
 
@@ -82,9 +81,6 @@ def evaluate_folder(folder: Path, prefix: str, labels_file: str, column: str,
         if "duplicate" in labels.values():
             summary["duplicate_pairs_surfaced"] = duplicate_pairs(everything, labels, flagged)
         result[stage] = summary
-    key_file = folder / f"{prefix}bank_statement_answer_key.csv"
-    if key_file.exists():
-        result["bank_matching"] = bank_matching(payments, reference, key_file)
     return result
 
 
@@ -96,25 +92,6 @@ def duplicate_pairs(payments, labels: dict[str, str], flagged: dict[str, bool]) 
     wanted = [g for g in groups.values()
               if len(g) > 1 and any(labels.get(i) == "duplicate" for i in g)]
     return f"{sum(any(flagged[i] for i in g) for g in wanted)}/{len(wanted)}"
-
-
-def bank_matching(payments, reference, key_file: Path) -> dict:
-    names = {s.supplier_id: s.name or "" for s in reference.list_suppliers()}
-    lines = reference.list_bank_lines()
-    results = match_statement(lines, payments.list_payments(), names)
-    with key_file.open(encoding="utf-8-sig", newline="") as handle:
-        key = {r["line_id"]: r for r in csv.DictReader(handle)}
-    outcome: Counter = Counter()
-    right_payment = expected_payment = 0
-    for result in results:
-        answer = key[result.line_id]
-        status = "matched" if result.status == "suggested" else result.status
-        outcome[f"expected {answer['expected_result']} -> {status}"] += 1
-        if answer["expected_result"] != "unmatched":
-            expected_payment += 1
-            right_payment += result.payment_id == answer["payment_id"]
-    return {"lines": len(results), "right_payment": f"{right_payment}/{expected_payment}",
-            "outcomes": dict(sorted(outcome.items()))}
 
 
 def main(root: str) -> None:

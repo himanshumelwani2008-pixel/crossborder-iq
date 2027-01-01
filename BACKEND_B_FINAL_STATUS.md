@@ -1,31 +1,50 @@
-# Backend B — Final pre-Phase 4A status
+# Backend B status
 
-Date: 31 December 2026
+1 January 2027. Base: `integration/complete-backend` (ea5824f) plus the Backend B completion
+changes, which are not committed or pushed. All data is synthetic.
 
-## Scope completed
+**Ready for team review. Not ready for production.**
 
-- `COMPLETED` and `credited` are treated as settled. A missing `credited_date` does not cause `SETTLEMENT_OVERDUE`; a known late credit date can still raise it.
-- `RETURNED` is excluded from duplicate-payment checks and settlement-overdue checks.
-- `FAILED`, `CANCELLED`, `CANCELED`, and `REJECTED` remain inactive for duplicate and settlement-overdue checks.
-- `CREATED`, `INITIATED`, and `PROCESSING` remain unsettled and may be flagged overdue when the provider-specific limit is exceeded.
-- Existing risk scoring weights, public service/API interfaces, assessment history, and `rules-1.1.0` label are unchanged.
+## 1. Completed
 
-## Files changed in this final package
+- Backend C payment adapter, with paginated payment retrieval.
+- Reconciliation results consumed from Backend C; malformed or mismatched results are rejected.
+- Backend B's own bank matching removed.
+- Amount gaps within 0.25% are not scored as a mismatch; every Backend C problem code stays
+  visible, and a small gap with another problem still needs review.
+- Missing or unresolved reconciliation is reported as not checked.
+- Risk scoring, explanations, recommendations and append-only assessment history.
+- Lifecycle rules: COMPLETED and credited are settled; RETURNED, FAILED, cancelled and rejected
+  are not duplicates and are not overdue.
+- Unconfirmed demo pricing is not used for the fee check or the anomaly model.
+- Rules version `rules-1.1.0`.
 
-- `backend/risk_engine.py` — settlement check now also excludes `RETURNED`.
-- `tests/test_risk_engine.py` — regression test for returned payments not being flagged overdue.
-- `docs/risk_engine.md` — documents lifecycle behaviour.
+## 2. Verification
 
-The prior uploaded package already contained the `COMPLETED` and duplicate-check `RETURNED` fixes. This final patch adds the remaining `RETURNED` settlement correction and documentation.
+- Full suite: 1207 passed, 8 skipped (data files or settings not provided), 3 expected failures
+  that reproduce open Backend C defects.
+- Backend B tests: 265 passed, plus those 3.
+- Demo monitoring: 14 true positives, 1 false positive.
+- The two-server end-to-end tests pass (2 passed).
 
-## Verification
+## 3. Open Backend C dependencies (`docs/backend_c_handoff.md`)
 
-- Backend B test suite: 212 passed.
-- The package was re-extracted and tested from a fresh directory.
-- No Backend C code or contract assumptions were introduced.
-- No Phase 4A integration was implemented.
-- No merge or GitHub push was performed.
+- A later statement hides an earlier confirmed match.
+- A paid Priority 3 invoice can be recorded again. Backend B flags it, but does not block it.
+- A second debit in a later statement is not detected.
+- The main app does not include the risk routes; Backend B runs as its own service.
 
-## Remaining external blocker
+## 4. Open team decisions
 
-Backend C's verified Phase 4A contract is still required before Backend B can safely consume authoritative reconciliation results. The current independent bank-matching implementation has not been changed in this package.
+- Whether a `needs_review` suggestion (10 points, LOW) should require review.
+- Whether a gap within 0.25% with another reconciliation problem should floor the score at 30
+  (implemented in the V2 patch, not yet approved).
+
+## 5. Known limits
+
+- Assessment history is in memory and lost on restart.
+- The risk API has no authentication.
+- Supplier and invoice records come from CSV files, not from a live service.
+- `new_country` problems in the synthetic data cannot be detected.
+- 7 type-check warnings in `risk_anomaly.py`.
+- The Data team's anomaly model has not been loaded or verified.
