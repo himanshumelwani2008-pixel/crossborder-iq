@@ -16,9 +16,11 @@ class QuoteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     invoice_id: str = Field(min_length=1, max_length=100, pattern=r"\S", examples=["INV-EXAMPLE"])
+    # [0-9], not \d: \d also matches other scripts' digits (for example "１０００"),
+    # which Decimal would silently read as 1000.
     amount: str = Field(
-        pattern=r"^\d{1,13}(\.\d{1,8})?$", examples=["1000.00"],
-        description="Invoice amount as a decimal string, above zero.")
+        pattern=r"^[0-9]{1,13}(\.[0-9]{1,8})?$", examples=["1000.00"],
+        description="Invoice amount as a decimal string of ASCII digits, above zero.")
     currency: str = Field(pattern=r"^[A-Z]{3}$", examples=["USD"])
 
 
