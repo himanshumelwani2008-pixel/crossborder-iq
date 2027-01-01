@@ -12,6 +12,7 @@ from backend.risk_history import InMemoryAssessmentRepository
 from backend.risk_service import RiskService
 from backend.risk_sources import (
     HttpPaymentService, HttpReconciliationSource, InMemoryReferenceData)
+from tests.test_risk_engine import base, evaluate, payment as risk_payment
 from tests.test_payment_flow import (  # noqa: F401  (fresh_rates is autouse)
     client, create, fresh_rates, initiated, latest, line, move, quoted, run)
 
@@ -222,3 +223,78 @@ def test_rows_without_a_currency_field_are_still_compared():
     row = line(payment, "L2", description="SECOND REMITTANCE Invented Supplier")
     assert "currency" not in row
     assert reconciliation_runs.create("api", [row])["summary"]["matched"] == 0
+
+
+def bank_result(payment_id):
+    """What Backend B's unchanged engine makes of the bank evidence alone."""
+    rec = from_view(latest(payment_id), payment_id)
+    result = evaluate(base(payment=risk_payment(status="processing"), reconciliation=rec))
+    return result.risk_score, sorted(f.code for f in result.factors)
+
+
+@pytest.mark.parametrize("change, code, scored", [
+    ({"currency": "USD"}, "CURRENCY_NOT_INR", (40, ["BANK_CURRENCY_MISMATCH"])),
+    ({"debit_inr": "abc"}, "AMOUNT_INVALID", (30, [])),
+    ({"debit_inr": ""}, "AMOUNT_INVALID", (30, [])),
+    ({"debit_inr": "-5"}, "AMOUNT_INVALID", (30, [])),
+    ({"value_date": "31-31-2026"}, "DATE_INVALID", (30, [])),
+    ({"reference": ""}, "REFERENCE_MISSING", (30, ["BANK_POSSIBLE_MATCH"])),
+    ({"reference": "ZZZ"}, "REFERENCE_NOT_ON_PAYMENT", (30, ["BANK_REFERENCE_MISMATCH"])),
+])
+def test_unverifiable_later_row_removes_confirmation(change, code, scored):
+    payment = initiated()
+    pid = payment["payment_id"]
+    first = run([line(payment, "L1")])
+    run([line(payment, "L2", **change)])
+    assert confirmed(payment) == []
+    assert {code, "POSSIBLE_REPEAT_UPLOAD"} <= codes(latest(pid))
+    assert bank_result(pid) == scored
+    assert client.get(f"/reconciliation-runs/{first['run_id']}").json() == first
+    again = run([line(payment, "L1")])  # neither the run nor the view is restored
+    assert again["summary"]["matched"] == 0 and confirmed(payment) == []
+    run([line(payment, "X", reference="OTHER", debit_inr="5.00")])
+    assert confirmed(payment) == [] and code in codes(latest(pid))
+
+
+def test_same_debit_listed_twice_in_a_later_statement_is_not_confirmed():
+    payment = initiated()
+    run([line(payment, "L1")])
+    run([line(payment, "L1"), line(payment, "L2")])
+    assert confirmed(payment) == [] and "REFERENCE_DUPLICATE" in codes(latest(payment["payment_id"]))
+
+
+@pytest.mark.parametrize("change", [
+    {"reference": "OTHER", "debit_inr": "5.00"},               # unrelated debit
+    {"reference": "OTHER", "currency": "USD"},                 # unusable, not ours
+    {"reference": "", "currency": "USD"},                      # unusable, names nobody
+    {"reference": "", "description": "SALARY BATCH"},          # another name
+])
+def test_unrelated_later_rows_keep_the_confirmation(change):
+    payment = initiated()
+    run([line(payment, "L1")])
+    run([line(payment, "X", **change)])
+    assert confirmed(payment) == ["L1"]
+
+
+def test_a_bad_row_for_one_payment_leaves_the_other_confirmed():
+    first, other = initiated(), second_payment()
+    run([line(first, "L1"), line(other, "L2")])
+    run([line(first, "L3", currency="USD"), line(other, "L2")])
+    assert confirmed(first) == [] and confirmed(other) == ["L2"]
+
+
+def test_blank_reference_row_for_a_payment_still_waiting_keeps_the_confirmation():
+    first = initiated()
+    run([line(first, "L1")])
+    waiting = second_payment()
+    run([line(waiting, "W", reference="")])
+    assert confirmed(first) == ["L1"]
+    assert latest(waiting["payment_id"])["candidates"]
+
+
+def test_another_payments_debit_resent_without_reference_keeps_the_confirmation():
+    first, other = initiated(), second_payment()
+    run([line(first, "L1", description="REMITTANCE Invented Supplier A"),
+         line(other, "L2", description="REMITTANCE Invented Supplier B")])
+    run([line(other, "L2", reference="", description="REMITTANCE Invented Supplier B")])
+    assert confirmed(first) == ["L1"]

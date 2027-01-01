@@ -266,6 +266,11 @@ GET /payments/PAY-9B79821518EA/reconciliation
 * Same debit: date, amount, reference and description all agree. Line IDs may differ.
 * A confirmed payment that later shows another debit with its reference has an empty `confirmed`.
   Both debits are in `candidates` with `REFERENCE_DUPLICATE`.
+* After a confirmation, these later rows also empty `confirmed`, with their own codes kept:
+  a row with the payment's reference that is non-INR or has an unreadable amount or date;
+  the reference on two lines of one statement; a blank or unknown reference row that fits
+  the payment (unless it may belong to a payment still awaiting its debit, or repeats another
+  payment's confirmed debit). The confirmed debit is returned with `POSSIBLE_REPEAT_UPLOAD`.
 * A debit that confirmed one payment cannot confirm another (same date, amount and description).
 * Rejected uploads that named a payment stay in `candidates`, also beside a confirmation.
 * Suggestions and ambiguous lines (no usable reference) come from the newest run that had any.
@@ -275,7 +280,7 @@ Two problem codes are added to the original 13:
 
 | Code | Meaning |
 |---|---|
-| `POSSIBLE_REPEAT_UPLOAD` | cannot tell whether this is an earlier debit sent again (pre-upgrade runs) |
+| `POSSIBLE_REPEAT_UPLOAD` | cannot tell whether a later row is a repeat or a second debit |
 | `LINE_ALREADY_USED` | may be a debit that already confirmed another payment |
 
 ### Runs saved before this version

@@ -55,6 +55,9 @@ CREATE TABLE IF NOT EXISTS payment_evidence (
     result TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS evidence_by_payment ON payment_evidence (payment_id, seq);
+CREATE INDEX IF NOT EXISTS evidence_confirmed_debit ON payment_evidence (
+    json_extract(identity, '$.date'), json_extract(identity, '$.amount'))
+    WHERE kind = 'confirmed';
 CREATE TABLE IF NOT EXISTS indexed_runs (seq INTEGER PRIMARY KEY);
 """
 

@@ -7,6 +7,9 @@ Saved runs are never changed or deleted. These rules sit on top of them:
 * A payment that has a confirmed debit and then shows any other debit with its
   reference is no longer presented as confirmed. Both are shown for review with
   REFERENCE_DUPLICATE. The first confirmation stays in its saved run.
+* After a confirmation, a later row that carries the payment's reference but
+  cannot be verified, or that fits only this payment under a blank or unknown
+  reference, also removes the confirmation.
 * A debit that already confirmed one payment cannot confirm another.
 * A rejected upload that named a payment stays visible for that payment.
 
@@ -97,6 +100,58 @@ def _for_review(result: dict[str, Any], payment_id: str, code: str) -> dict[str,
     return item
 
 
+def _codes(result: dict[str, Any]) -> set[str]:
+    return {p["code"] for p in result["problems"]}
+
+
+def _fits_only(connection: sqlite3.Connection, row: dict[str, Any]) -> bool:
+    """Is a blank or unknown reference row a plausible second debit of this payment?"""
+    payment_id, line = row["payment_id"], row["identity"]
+    # A row that may belong to a payment still awaiting its debit is left to that one.
+    for other in row["result"]["candidate_payment_ids"]:
+        if connection.execute(
+                "SELECT 1 FROM payment_evidence WHERE payment_id = ? AND kind = 'confirmed'",
+                (str(other),)).fetchone() is None:
+            return False
+    if line is None:
+        return True
+    # Another payment's own debit sent again without its reference is not ours.
+    owners = {r["payment_id"] for r in _rows(
+        connection, "kind = 'confirmed' AND json_extract(identity, '$.date') = ? "
+        "AND json_extract(identity, '$.amount') = ?", line["date"], line["amount"])
+        if not r["identity"].get("legacy") and _could_reuse(line, r["identity"])}
+    return not owners or payment_id in owners
+
+
+def _conflicts(connection: sqlite3.Connection, rows: list[dict[str, Any]]
+               ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
+    """What contradicts the first confirmation in ``rows`` (one payment's evidence).
+
+    Returns (other readable debits with the reference, later rows that cannot be
+    verified against it, the code to put on the debits).
+    """
+    first = next(r for r in rows if r["kind"] == "confirmed")
+    debits = [r for r in rows if r["by_reference"] and r["kind"] != "unmatched"]
+    # A confirmation without any identity cannot be compared with anything later.
+    others = ([r for r in debits
+               if r["identity"] and relation(r["identity"], first["identity"]) != "same"]
+              if first["identity"] else [r for r in debits if r["identity"] and r is not first])
+    later = [r for r in rows if r["seq"] > first["seq"] and r["kind"] == "candidate"
+             and r not in others]
+    unverified = [r for r in later if (
+        # unusable: non-INR, unreadable amount or date
+        (r["by_reference"] and r["identity"] is None)
+        # the reference is on two lines of one statement, even if they look alike
+        or "REFERENCE_DUPLICATE" in _codes(r["result"])
+        # blank or unknown reference, fitting this payment
+        or (not r["by_reference"] and _fits_only(connection, r)))]
+    relations = ({relation(r["identity"], first["identity"]) for r in others}
+                 if first["identity"] else {"unsure"} if others else set())
+    if any("REFERENCE_DUPLICATE" in _codes(r["result"]) for r in unverified):
+        relations.add("different")
+    return others, unverified, _code(relations)
+
+
 def _rows(connection: sqlite3.Connection, where: str, *values: Any) -> list[dict[str, Any]]:
     found = connection.execute(
         "SELECT seq, payment_id, kind, by_reference, identity, result FROM payment_evidence "
@@ -177,13 +232,17 @@ def apply_earlier_runs(connection: sqlite3.Connection, results: list[dict[str, A
         if line is None or result["result"] != "matched":
             continue  # other results are already for review
         payment_id = str(result["payment_id"])
-        earlier = [r for r in _rows(connection, "payment_id = ? AND by_reference = 1", payment_id)
-                   if r["identity"]]
+        rows = _rows(connection, "payment_id = ?", payment_id)
+        earlier = [r for r in rows if r["by_reference"] and r["identity"]]
         seen = {relation(line, r["identity"]) for r in earlier}
+        was_confirmed = any(r["kind"] == "confirmed" for r in rows)
         if seen - {"same"}:
             results[index] = _for_review(result, payment_id, _code(seen))
-        elif not any(r["kind"] == "confirmed" for r in earlier) and any(
-                other != payment_id and _could_reuse(line, debit) for other, debit in used):
+        elif was_confirmed:
+            others, unverified, code = _conflicts(connection, rows)
+            if others or unverified:  # a standing conflict is not cleared by re-sending
+                results[index] = _for_review(result, payment_id, code)
+        elif any(other != payment_id and _could_reuse(line, debit) for other, debit in used):
             results[index] = _for_review(result, payment_id, "LINE_ALREADY_USED")
 
 
@@ -198,27 +257,26 @@ def view_of(connection: sqlite3.Connection, payment_id: str,
 
     def distinct(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return list({json.dumps([r["identity"], r["result"]["bank_line_id"],
-                                 r["result"]["method"]]): r["result"] for r in items}.values())
+                                 r["result"]["method"], sorted(_codes(r["result"]))]):
+                     r["result"] for r in items}.values())
 
     confirmed = [r for r in rows if r["kind"] == "confirmed"]
     candidates = [r for r in rows if r["kind"] == "candidate"]
     rejected = [r for r in candidates if r["result"]["method"] == "invalid_data"]
     if confirmed:
         first = confirmed[0]
-        debits = [r for r in rows if r["by_reference"] and r["identity"] and r["kind"] != "unmatched"]
-        # A confirmation without any identity cannot be compared with anything later.
-        others = ([r for r in debits if relation(r["identity"], first["identity"]) != "same"]
-                  if first["identity"] else [r for r in debits if r is not first])
-        if not others:
+        others, unverified, code = _conflicts(connection, rows)
+        if not others and not unverified:
             return first["seq"], {"confirmed": [first["result"]], "unmatched": [],
                                   "candidates": distinct(rejected)}
-        code = _code({relation(r["identity"], first["identity"]) for r in others}
-                     if first["identity"] else {"unsure"})
         conflict = [dict(r, result=_for_review(r["result"], payment_id, code))
                     for r in [first, *others]]
-        conflict += [r for r in rejected if r not in others]
-        return others[-1]["seq"], {"confirmed": [], "unmatched": [],
-                                   "candidates": distinct(conflict)}
+        # Unverifiable rows keep their own codes, so a reader sees what is wrong with them.
+        conflict += unverified
+        conflict += [r for r in rejected if r not in others and r not in unverified]
+        latest = max(others + unverified, key=lambda r: r["seq"])
+        return latest["seq"], {"confirmed": [], "unmatched": [],
+                               "candidates": distinct(conflict)}
     if candidates:
         # Suggestions carry no reference, so only the newest run's are current.
         newest = max((r["seq"] for r in candidates if not r["by_reference"]), default=None)
