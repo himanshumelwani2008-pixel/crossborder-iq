@@ -62,7 +62,16 @@ _DEFAULT_422 = "#/components/schemas/HTTPValidationError"
 _API_ERROR = "#/components/schemas/ApiError"
 
 
+#: Python 3.11 and 3.13 name HTTP 422 differently; FastAPI copies the name into
+#: descriptions, so one fixed text keeps the document identical on both.
+_PHRASES = {"Unprocessable Entity": "Unprocessable Content"}
+
+
 def _describe_validation_errors(schema: dict[str, Any]) -> dict[str, Any]:
+    for operations in schema.get("paths", {}).values():
+        for operation in operations.values():
+            for reply in operation.get("responses", {}).values():
+                reply["description"] = _PHRASES.get(reply.get("description"), reply.get("description"))
     for path, operations in schema.get("paths", {}).items():
         if risk.is_risk_path(path):
             # Backend B's routes send FastAPI's default body, and POST /risk/assessments also
