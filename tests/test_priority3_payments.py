@@ -1,6 +1,5 @@
 """Priority 3 invoice checks at payment creation. Synthetic data; all values invented."""
 
-import json
 import sqlite3
 from decimal import Decimal
 from types import SimpleNamespace
