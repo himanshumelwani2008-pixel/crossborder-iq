@@ -38,7 +38,8 @@ class Problem(BaseModel):
         "STATUS_NOT_ELIGIBLE", "AMOUNT_MISMATCH", "AMOUNT_INVALID", "AMOUNT_UNKNOWN",
         "DATE_OUT_OF_WINDOW", "DATE_INVALID", "DATE_UNKNOWN", "REFERENCE_DUPLICATE",
         "REFERENCE_NOT_ON_PAYMENT", "REFERENCE_MISSING", "CURRENCY_NOT_INR",
-        "BANK_LINE_ID_DUPLICATE", "AMBIGUOUS_CANDIDATES"]
+        "BANK_LINE_ID_DUPLICATE", "AMBIGUOUS_CANDIDATES",
+        "POSSIBLE_REPEAT_UPLOAD", "LINE_ALREADY_USED"]
     message: str
     field: str
 
@@ -86,7 +87,7 @@ class Run(BaseModel):
 
 
 class PaymentReconciliation(BaseModel):
-    """What one run concluded about one payment."""
+    """The standing position on one payment, from all saved runs."""
 
     run_id: str
     created_at: datetime
@@ -101,4 +102,4 @@ class PaymentReconciliation(BaseModel):
 class PaymentReconciliationResponse(BaseModel):
     payment_id: str
     reconciliation: PaymentReconciliation | None = Field(
-        description="From the newest run that included this payment; null if none did.")
+        description="Standing position across all runs; null if no run included the payment.")

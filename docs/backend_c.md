@@ -27,7 +27,7 @@ COMPLETED, FAILED or RETURNED; COMPLETED to RETURNED. FAILED and RETURNED need a
 Priority 3 records are read only. Mock payment statuses live in memory; created payments and
 runs are in SQLite.
 
-## Reconciliation rules (`c-rules-1.0`, provisional)
+## Reconciliation rules (`c-rules-1.1`, provisional)
 Reference first. A match needs an eligible status, amount within the larger of INR 1 or 0.1%,
 and a debit 0 to 5 days after initiation. One line matches at most one payment in a run.
 Duplicates and ambiguity go to review. Without a reference there are suggestions only. Non-INR
@@ -167,7 +167,7 @@ POST /reconciliation-runs
 {
  "run_id": "RUN-649C5159EA5A40C8",
  "created_at": "2026-12-31T21:50:10.954215Z",
- "rules_version": "c-rules-1.0",
+ "rules_version": "c-rules-1.1",
  "payment_source": "api",
  "statement_from": "2026-12-31",
  "statement_to": "2026-12-31",
@@ -223,7 +223,7 @@ GET /payments/PAY-9B79821518EA/reconciliation
  "reconciliation": {
   "run_id": "RUN-649C5159EA5A40C8",
   "created_at": "2026-12-31T21:50:10.954215Z",
-  "rules_version": "c-rules-1.0",
+  "rules_version": "c-rules-1.1",
   "statement_from": "2026-12-31",
   "statement_to": "2026-12-31",
   "confirmed": [],
@@ -258,3 +258,29 @@ GET /payments/PAY-9B79821518EA/reconciliation
  }
 }
 ```
+
+## Evidence across runs (`c-rules-1.1`)
+
+`GET /payments/{id}/reconciliation` takes every saved run into account. Saved runs never change.
+
+* Same debit: date, amount, reference and description all agree. Line IDs may differ.
+* A confirmed payment that later shows another debit with its reference has an empty `confirmed`.
+  Both debits are in `candidates` with `REFERENCE_DUPLICATE`.
+* A debit that confirmed one payment cannot confirm another (same date, amount and description).
+* Rejected uploads that named a payment stay in `candidates`, also beside a confirmation.
+* Suggestions and ambiguous lines (no usable reference) come from the newest run that had any.
+* There is no way to resolve a review yet; a conflict stays, even after a mistyped row.
+
+Two problem codes are added to the original 13:
+
+| Code | Meaning |
+|---|---|
+| `POSSIBLE_REPEAT_UPLOAD` | cannot tell whether this is an earlier debit sent again (pre-upgrade runs) |
+| `LINE_ALREADY_USED` | may be a debit that already confirmed another payment |
+
+### Runs saved before this version
+
+Line contents were not stored, so no later row can be proven to be the same debit. A payment
+confirmed before the upgrade stays confirmed until its debit appears again, then goes to review.
+For `priority3` and `mock` runs only the statement date range is known, so a new match for another
+payment dated inside it also goes to review. The upgrade only adds two tables; back up the database.

@@ -46,6 +46,16 @@ CREATE TABLE IF NOT EXISTS run_payments (
     payment_id TEXT NOT NULL,
     PRIMARY KEY (payment_id, seq)
 );
+CREATE TABLE IF NOT EXISTS payment_evidence (
+    seq INTEGER NOT NULL REFERENCES reconciliation_runs (seq),
+    payment_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    by_reference INTEGER NOT NULL,
+    identity TEXT,
+    result TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS evidence_by_payment ON payment_evidence (payment_id, seq);
+CREATE TABLE IF NOT EXISTS indexed_runs (seq INTEGER PRIMARY KEY);
 """
 
 

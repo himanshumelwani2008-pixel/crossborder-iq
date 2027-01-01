@@ -11,6 +11,7 @@ from app import db
 from app.loaders import priority3
 from app.schemas.canonical import Payment
 from app.services import payment_repository
+from app.services import reconciliation_evidence as evidence
 from app.services.payment_records import current_records
 from app.services.reconciliation import (
     RULES_VERSION, PaymentRecord, parse_date, reconcile)
@@ -49,7 +50,7 @@ def create(source: str, transactions: list[dict[str, Any]]) -> dict[str, Any]:
     payments = records(source)
     results = reconcile(payments, transactions)
     days = [day for day, _ in (parse_date(t.get("value_date")) for t in transactions) if day]
-    counts = Counter(r["result"] for r in results)
+    found = evidence.identities(transactions)
     run = {
         "run_id": "RUN-" + uuid.uuid4().hex[:16].upper(),
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -59,17 +60,22 @@ def create(source: str, transactions: list[dict[str, Any]]) -> dict[str, Any]:
         "statement_to": max(days).isoformat() if days else None,
         "is_mock": True,
         "thresholds_are_provisional": True,
-        "summary": {name: counts[name] for name in RESULT_TYPES},
-        "results": results,
     }
-    body = json.dumps(run, default=str)  # Decimal amounts are kept as text
-    with db.connect(write=True) as connection:
+    with db.connect(write=True) as connection:  # check and save under one lock
+        evidence.index_old_runs(connection)
+        evidence.apply_earlier_runs(connection, results, found)
+        counts = Counter(r["result"] for r in results)
+        run["summary"] = {name: counts[name] for name in RESULT_TYPES}
+        run["results"] = results
+        body = json.dumps(run, default=str)  # Decimal amounts are kept as text
         seq = connection.execute(
             "INSERT INTO reconciliation_runs (run_id, body) VALUES (?, ?)",
             (run["run_id"], body)).lastrowid
         connection.executemany(
             "INSERT INTO run_payments (seq, payment_id) VALUES (?, ?)",
             [(seq, str(p.payment_id)) for p in payments])
+        assert seq is not None
+        evidence.record(connection, seq, results, found)
     logger.info("reconciliation run run_id=%s payments=%d lines=%d",
                 run["run_id"], len(payments), len(transactions))
     return json.loads(body)
@@ -83,23 +89,25 @@ def get(run_id: str) -> dict[str, Any] | None:
     return found
 
 
-def latest_for(payment_id: str) -> dict[str, Any] | None:
-    """The newest run that looked at this payment, cut down to that payment."""
+def latest_for(payment_id: str, sent_on: str | None = None) -> dict[str, Any] | None:
+    """The standing position on one payment, taken from every saved run.
+
+    The name is kept for callers; it is no longer simply the newest run.
+    """
     with db.connect() as connection:
+        stale = evidence.needs_indexing(connection)
+    if stale:  # only after an upgrade, so normal reads take no write lock
+        with db.connect(write=True) as connection:
+            evidence.index_old_runs(connection)
+    with db.connect() as connection:
+        found = evidence.view_of(connection, payment_id, sent_on)
+        if found is None:
+            return None
+        seq, lists = found
         row = connection.execute(
-            "SELECT r.body FROM run_payments p JOIN reconciliation_runs r ON r.seq = p.seq "
-            "WHERE p.payment_id = ? ORDER BY p.seq DESC LIMIT 1", (payment_id,)).fetchone()
-    if row is None:
-        return None
+            "SELECT body FROM reconciliation_runs WHERE seq = ?", (seq,)).fetchone()
     run = json.loads(row[0])
     view = {k: run[k] for k in (
         "run_id", "created_at", "rules_version", "statement_from", "statement_to")}
-    results = run["results"]
-    view["confirmed"] = [r for r in results
-                         if r["result"] == "matched" and r["payment_id"] == payment_id]
-    view["unmatched"] = [r for r in results
-                         if r["result"] == "unmatched_payment" and r["payment_id"] == payment_id]
-    view["candidates"] = [r for r in results
-                          if r["result"] == "needs_review"
-                          and payment_id in r["candidate_payment_ids"]]
+    view.update(lists)
     return view

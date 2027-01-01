@@ -51,7 +51,7 @@ EXPECTS_DEBIT = CAN_MATCH | {"RETURNED"}
 
 _MAX_AMOUNT = Decimal("1000000000000")
 # Bump when a rule or tolerance changes. Stored with every run.
-RULES_VERSION = "c-rules-1.0"
+RULES_VERSION = "c-rules-1.1"  # 1.1: evidence is kept across runs
 
 
 def problem(code, message, field):
