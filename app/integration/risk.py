@@ -70,7 +70,7 @@ def mount_requested() -> bool:
 
 def _as_json(payment: Any) -> dict[str, Any]:
     """What GET /payments/{id} serves to a caller with the internal key."""
-    data = payment.model_dump(mode="json")
+    data: dict[str, Any] = payment.model_dump(mode="json")
     data["beneficiary_account"] = payment_catalog.beneficiary_account(payment)
     return data
 

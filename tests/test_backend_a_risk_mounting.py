@@ -52,7 +52,7 @@ def environment(monkeypatch, tmp_path):
     monkeypatch.setenv("CBIQ_FX_RATES_FILE", str(tmp_path / "fx.json"))
     monkeypatch.delenv("CBIQ_FX_MAX_AGE_HOURS", raising=False)
     for name in ("CBIQ_RISK_ROUTES", "CBIQ_INTERNAL_API_KEY", "CBIQ_DATA_PREFIX",
-                 "CBIQ_BACKEND_C_URL", "CBIQ_SCORE_URL", "CBIQ_SCORE_PASSWORD"):
+                 "CBIQ_BACKEND_C_URL", "CBIQ_SCORE_URL", "CBIQ_SCORE_PASSWORD", "CBIQ_CORS_ORIGINS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CBIQ_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr("app.loaders.priority3.current_dataset", lambda: None)
