@@ -17,6 +17,9 @@ Two Backend A modules are implemented:
 > All payment providers, fees and payment histories in this project are synthetic.
 > The platform does not transfer real money.
 
+**Run the local full-stack demo** (backend + React frontend): see
+[docs/local_demo.md](docs/local_demo.md). Local use only; there is no user login.
+
 ## Folder structure
 
 | Folder | Purpose |

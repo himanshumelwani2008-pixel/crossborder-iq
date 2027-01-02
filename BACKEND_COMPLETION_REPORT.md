@@ -1,6 +1,11 @@
 # CrossBorder IQ: backend completion report
 
-Date: 2027-01-02. All data, prices and rates are synthetic. Nothing was pushed or merged.
+Date: 2027-01-02. All data, prices and rates are synthetic.
+
+> **Update (later on 2027-01-02):** `backend/completion` was pushed with authorisation and is on
+> GitHub at `c2128d0`; nothing was merged. Later work (Backend A arrival and pricing-status
+> routes, Backend B durable history and idempotency, Backend C Option A and upload idempotency,
+> the frontend) is on the local branch `fullstack/completion`; see `FULLSTACK_COMPLETION_REPORT.md`.
 
 **Classification: the whole backend is BLOCKED BY EXTERNAL OWNER.** Two reasons:
 1. There is no user authentication or authorisation.
@@ -35,7 +40,7 @@ What each label means here:
 | Reported `f789edb`, `6d1d007`, `dca2a27`, `backend-c/completion`, `backend-c/priority-4-matching` | **Not found** on GitHub (HTTP 422 "No commit found") or in any local clone. Nothing that depends on them could be verified (register C3). |
 | Old checkout `/home/user/himanshumelwani2008-pixel/crossborder-iq` | 6 uncommitted user changes, untouched |
 
-**Work branch** `backend/completion`, local only, in worktree `/home/user/cbiq-complete`:
+**Work branch** `backend/completion`, in worktree `/home/user/cbiq-complete` (since pushed: GitHub `c2128d0`):
 
 | Commit | Parent(s) | What |
 |---|---|---|

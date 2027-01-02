@@ -1,7 +1,8 @@
 # Frontend ↔ backend integration guide
 
 For a separate frontend that calls the CrossBorder IQ backend. Everything here was checked
-against the code on branch `backend/completion`. Examples are real replies produced with
+against the code on branch `backend/completion`; §18, §20 and §21 were updated on
+`fullstack/completion` (local). Examples are real replies produced with
 **synthetic data and invented FX rates** (`scripts/` and the tests show how). Nothing here
 is a real bank, provider, price or rate.
 
@@ -384,14 +385,17 @@ appears in `checks_not_run` with a warning. It is never shown as confirmed.
 
 ## 18. Retries and idempotency
 
-**No route supports an idempotency key today.**
+Two routes take an optional `Idempotency-Key` header (1–100 of `A-Z a-z 0-9 . _ : -`).
+Both are **for owner review** (Backend B, Backend C) on `fullstack/completion`.
 
 | Request | Retrying it |
 |---|---|
 | `POST /payments` | Safe: a retry of the same invoice returns `409 DUPLICATE_PAYMENT`, and each quote can be used once. After a network error, `GET /payments?invoice_id=…` shows whether it was created. |
-| `POST /reconciliation-runs` | Creates a **new run** each time. Re-sending the same lines does not create a second confirmation, but the run list grows. Avoid automatic retries. |
-| `POST /risk/assessments` | Creates a new assessment each time. |
+| `POST /reconciliation-runs` | With a key: the same key and body return the saved run (`201`, `Idempotent-Replayed: true`); another body is `409 IDEMPOTENCY_KEY_REUSED`. Without a key: a new run each time (no second confirmation). |
+| `POST /risk/assessments` | With a key: the same key and body return the saved assessment (`Idempotent-Replayed: true`); another body is `409` (`{"detail"}`). Without a key, or with a new key, a new assessment (an intentional reassessment). |
 | `GET` routes | Safe to retry. |
+
+The frontend sends one key per user action and reuses it only when it retries that action.
 
 ## 19. File upload requirements
 
@@ -416,8 +420,30 @@ authorisation yet.
 See `BACKEND_DEPENDENCY_REGISTER.md` for owners and decisions. In short:
 * no user authentication or authorisation;
 * statement upload is open to anyone who can reach the server;
-* risk history is in memory only;
-* the arrival-date API, the resolutions endpoint and held-payment release don't exist;
+* risk history is durable only when `CBIQ_RISK_DB_PATH` is set (in memory otherwise);
+* the resolutions endpoint and held-payment release don't exist (proposals in
+  `docs/backend_c_decision_proposals.md`);
 * Backend C's matching rules are provisional;
 * currency approvals and the official Data package are pending;
 * all data and prices are synthetic.
+
+## 21. Added on `fullstack/completion` (local, not pushed)
+
+| Route | Purpose | Owner | Notes |
+|---|---|---|---|
+| `GET /arrival-estimates?currency=USD&initiated_at=…` | P10/P50/P90 arrival dates per provider from the synthetic settlement history | Backend A | `guaranteed: false`; `422 INVALID_REQUEST`/`UNSUPPORTED_CURRENCY`; `503 ARRIVAL_DATA_UNAVAILABLE`; no holidays configured (`calendar_note`) |
+| `GET /pricing-status` | which currencies `POST /quotes` can price now, and why not | Backend A | read only; runs the same gate as `POST /quotes`, saves nothing |
+| `GET /risk/{payments,invoices,suppliers}/{id}/assessments?limit&offset` | paged history | Backend B (owner review) | `X-Total-Count` header; oldest first; `limit` 1–200 |
+| `Idempotency-Key` on `POST /risk/assessments` and `POST /reconciliation-runs` | retries | B and C (owner review) | see §18 |
+
+**Reconciliation view change (Backend C, Option A, owner review):** after a confirmation,
+later rows that only raise doubt no longer empty `confirmed`. Examples are an unreadable or
+non-INR row with the reference, or a blank or unknown reference fitting only this payment.
+Such rows are listed in `candidates` beside it. Only proof of a second debit still empties
+`confirmed`. A UI must therefore show `confirmed` and `candidates` together. Backend B keeps
+the 30-point floor while candidates exist, so scores are unchanged.
+
+**Browser access:** the reference frontend in `frontend/` calls a same-origin proxy
+(`frontend/server/proxy.mjs`). That proxy holds the service key server-side and adds it only
+to `/risk` requests. It allow-lists paths and headers and listens on loopback only. See
+`docs/local_demo.md`. It is not authentication.

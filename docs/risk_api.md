@@ -65,6 +65,15 @@ With `CBIQ_RISK_DB_PATH` set, history is stored in SQLite (`backend/risk_history
 
 The tables are created if missing and never altered or emptied.
 
+### Confirmation with rows for review (for Backend B owner review)
+
+Backend C may now list `candidates` beside a `confirmed` debit (its Option A). The engine
+used to return early on any confirmation. It now scores those candidates like any other
+under-review evidence, keeps the unresolved floor (30), and adds the warning "A confirmed
+bank debit exists, but Backend C lists other bank rows for this payment for review." A
+confirmation with no candidates still scores nothing. `tests/test_reconciliation_evidence.py`
+pins the resulting scores (40/30/30/30/30/30/30), which equal the scores before the change.
+
 ### Values (OpenAPI enums)
 
 | Field | Values |

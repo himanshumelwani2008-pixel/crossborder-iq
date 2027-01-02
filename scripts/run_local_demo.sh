@@ -56,7 +56,7 @@ if [ "$MODE" = "--built" ]; then
   npm run build
   node server/bff.mjs &
 else
-  npx vite &
+  ./node_modules/.bin/vite &
 fi
 pids+=($!)
 echo "Backend: $CBIQ_BACKEND_URL (API docs at $CBIQ_BACKEND_URL/docs). Databases in $STATE. Ctrl-C stops both."
