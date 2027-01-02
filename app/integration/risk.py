@@ -34,9 +34,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Request, Security
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response
-from fastapi.routing import APIRoute
 from fastapi.security import APIKeyHeader
-from pydantic import BaseModel
 
 from app.loaders.priority3 import DataError
 from app.routers.payment_catalog import KEY_ENV_VAR
@@ -197,38 +195,17 @@ def _require_key(given: Optional[str] = Security(_KEY_HEADER)) -> None:
         raise HTTPException(401, "A valid X-Internal-Key header is required.")
 
 
-class RiskError(BaseModel):
-    """Backend B's error body: ``{"detail": "..."}``."""
+def _unauthorised() -> dict[int | str, dict[str, Any]]:
+    from backend.risk_api import ProblemDetail
 
-    detail: str
-
-
-def _reply(text: str) -> dict[str, Any]:
-    return {"model": RiskError, "description": text}
-
-
-_UNAUTHORISED: dict[int | str, dict[str, Any]] = {401: _reply("Missing or wrong X-Internal-Key.")}
-_NOT_FOUND: dict[int | str, dict[str, Any]] = {404: _reply("Assessment not found.")}
-#: The errors each Backend B route raises (backend/risk_api.py build_router), for OpenAPI.
-#: Documentation only: nothing here changes a reply.
-RISK_ERRORS: dict[tuple[str, str], dict[int | str, dict[str, Any]]] = {
-    ("POST", "/risk/assessments"): {
-        404: _reply("Payment not found."),
-        502: _reply("Backend C sent a payment that could not be read. No assessment was made."),
-        503: _reply("Payment data is unavailable. No assessment was made.")},
-    ("GET", "/risk/assessments/{assessment_id}"): _NOT_FOUND,
-    ("GET", "/risk/assessments/{assessment_id}/explanation"): _NOT_FOUND,
-    ("GET", "/risk/payments/{payment_id}/assessments"): {},
-    ("GET", "/risk/invoices/{invoice_id}/assessments"): {},
-    ("GET", "/risk/suppliers/{supplier_id}/assessments"): {},
-}
+    return {401: {"model": ProblemDetail, "description": "Missing or wrong X-Internal-Key."}}
 
 
 def build_risk_service() -> Any:
     """Backend B's ``RiskService``, wired the way ``backend.risk_api.create_app`` wires it,
     with Backend C's data read in-process instead of over HTTP."""
     from backend.risk_anomaly import HttpAnomalyScorer
-    from backend.risk_history import InMemoryAssessmentRepository
+    from backend.risk_api import repository_from_env
     from backend.risk_service import RiskService
     from backend.risk_sources import load_dataset, load_purpose_codes
 
@@ -244,7 +221,7 @@ def build_risk_service() -> Any:
     invoices_file = Path(folder) / f"{prefix}invoices.csv"
     codes = load_purpose_codes(invoices_file) if invoices_file.exists() else {}
     return RiskService(
-        CatalogPaymentService(), reference, InMemoryAssessmentRepository(),
+        CatalogPaymentService(), reference, repository_from_env(),
         scorer=HttpAnomalyScorer.from_env(), purpose_codes=codes,
         reconciliation=CatalogReconciliationSource())
 
@@ -258,11 +235,7 @@ def mount_risk_routes(app: FastAPI, service: Any = None) -> None:
             f"{MOUNT_ENV_VAR}={MOUNTED} needs {KEY_ENV_VAR}: the risk routes have no other "
             "access control, so they are not mounted without it.")
     router = build_router(service if service is not None else build_risk_service())
-    for route in router.routes:  # this fresh router instance only; documentation, not behaviour
-        if isinstance(route, APIRoute):
-            for method in route.methods or ():
-                route.responses = {**route.responses, **RISK_ERRORS.get((method, route.path), {})}
-    gated = APIRouter(dependencies=[Security(_require_key)], responses=_UNAUTHORISED)
+    gated = APIRouter(dependencies=[Security(_require_key)], responses=_unauthorised())
     gated.include_router(router)
     app.include_router(gated)
 

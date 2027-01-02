@@ -75,15 +75,7 @@ def _describe_validation_errors(schema: dict[str, Any]) -> dict[str, Any]:
                 reply["description"] = _PHRASES.get(reply.get("description"), reply.get("description"))
     for path, operations in schema.get("paths", {}).items():
         if risk.is_risk_path(path):
-            # Backend B's routes send FastAPI's default body, and POST /risk/assessments also
-            # sends {"detail": "<text>"} for a request it refuses after validation.
-            create = operations.get("post", {}) if path == "/risk/assessments" else {}
-            body = create.get("responses", {}).get("422", {}).get("content", {}).get(
-                "application/json", {})
-            if body.get("schema", {}).get("$ref") == _DEFAULT_422:
-                body["schema"] = {"anyOf": [{"$ref": _DEFAULT_422},
-                                            {"$ref": "#/components/schemas/RiskError"}]}
-            continue
+            continue  # Backend B documents its own bodies, including its 422
         for operation in operations.values():
             content = operation.get("responses", {}).get("422", {}).get("content", {})
             body = content.get("application/json", {}).get("schema", {})

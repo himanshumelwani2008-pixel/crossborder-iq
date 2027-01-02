@@ -153,3 +153,46 @@ def test_concurrent_writes(folder):
             assert len(view["confirmed"]) == 1 and view["candidates"] == []
     finally:
         stop(process)
+
+
+def test_risk_history_is_durable_and_shared_by_workers(folder):
+    """Mounted risk routes with CBIQ_RISK_DB_PATH: two worker processes, then a restart."""
+    port = free_port()
+    env = c_env(folder) | {"CBIQ_RISK_ROUTES": "mounted", "CBIQ_DATA_DIR": str(folder / "data"),
+                           "CBIQ_RISK_DB_PATH": str(folder / "risk.db")}
+    headers = {"X-Internal-Key": KEY}
+    process = serve("app.main:app", port, env, "--workers", "2")
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30) as c:
+            payment = sent_payment(c, "INV-E1")
+            pid = payment["payment_id"]
+            assert upload(c, payment).status_code == 201
+
+            def assess(key):
+                return c.post("/risk/assessments", json={"payment_id": pid},
+                              headers=headers | ({"Idempotency-Key": key} if key else {}))
+
+            with ThreadPoolExecutor(8) as pool:  # spread over both workers
+                made = [r.json()["assessment_id"] for r in pool.map(assess, [None] * 8)]
+                retried = list(pool.map(assess, ["same-key"] * 8))
+            assert all(r.status_code in (201, 409) for r in retried)
+            kept = {r.json()["assessment_id"] for r in retried if r.status_code == 201}
+            assert len(kept) == 1
+            replay = assess("same-key")
+            assert replay.headers["Idempotent-Replayed"] == "true"
+            history = c.get(f"/risk/payments/{pid}/assessments", headers=headers)
+            assert history.headers["X-Total-Count"] == "9"
+            before = history.json()
+            assert set(made) | kept == {a["assessment_id"] for a in before}
+    finally:
+        stop(process)
+    process = serve("app.main:app", port, env)
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30) as c:
+            after = c.get(f"/risk/payments/{pid}/assessments", headers=headers).json()
+            assert after == before
+            one = c.get(f"/risk/assessments/{before[0]['assessment_id']}/explanation",
+                        headers=headers)
+            assert one.status_code == 200
+    finally:
+        stop(process)

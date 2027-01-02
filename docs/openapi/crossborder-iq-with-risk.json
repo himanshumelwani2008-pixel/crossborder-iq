@@ -163,6 +163,10 @@
             "type": "string"
           },
           "assessment_status": {
+            "enum": [
+              "COMPLETED",
+              "INCOMPLETE"
+            ],
             "title": "Assessment Status",
             "type": "string"
           },
@@ -174,6 +178,11 @@
             "type": "array"
           },
           "data_confidence": {
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW"
+            ],
             "title": "Data Confidence",
             "type": "string"
           },
@@ -212,8 +221,7 @@
             "type": "string"
           },
           "recommendation": {
-            "title": "Recommendation",
-            "type": "string"
+            "$ref": "#/components/schemas/Recommendation"
           },
           "risk_explanation": {
             "title": "Risk Explanation",
@@ -227,8 +235,7 @@
             "type": "array"
           },
           "risk_level": {
-            "title": "Risk Level",
-            "type": "string"
+            "$ref": "#/components/schemas/RiskLevel"
           },
           "risk_score": {
             "title": "Risk Score",
@@ -435,6 +442,11 @@
             "type": "array"
           },
           "data_confidence": {
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "LOW"
+            ],
             "title": "Data Confidence",
             "type": "string"
           },
@@ -506,8 +518,7 @@
             "type": "string"
           },
           "severity": {
-            "title": "Severity",
-            "type": "string"
+            "$ref": "#/components/schemas/Severity"
           },
           "weight": {
             "title": "Weight",
@@ -1577,6 +1588,20 @@
         "title": "Problem",
         "type": "object"
       },
+      "ProblemDetail": {
+        "description": "Backend B's error body for 401, 404, 409, 502, 503 and its own 422 checks.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ProblemDetail",
+        "type": "object"
+      },
       "ProviderArrival": {
         "properties": {
           "data_quality": {
@@ -1928,6 +1953,16 @@
         "title": "QuoteResponse",
         "type": "object"
       },
+      "Recommendation": {
+        "description": "Advice for a person. None of these approves, rejects or sends money.",
+        "enum": [
+          "CONTINUE_STANDARD_CHECKS",
+          "REVIEW_REQUIRED",
+          "MANUAL_REVIEW_BEFORE_PAYMENT"
+        ],
+        "title": "Recommendation",
+        "type": "string"
+      },
       "ReconcileRequest": {
         "properties": {
           "transactions": {
@@ -2102,19 +2137,15 @@
         "title": "ReconciliationResult",
         "type": "object"
       },
-      "RiskError": {
-        "description": "Backend B's error body: ``{\"detail\": \"...\"}``.",
-        "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          }
-        },
-        "required": [
-          "detail"
+      "RiskLevel": {
+        "enum": [
+          "LOW",
+          "MEDIUM",
+          "HIGH",
+          "CRITICAL"
         ],
-        "title": "RiskError",
-        "type": "object"
+        "title": "RiskLevel",
+        "type": "string"
       },
       "Run": {
         "properties": {
@@ -2237,6 +2268,16 @@
         ],
         "title": "RunRequest",
         "type": "object"
+      },
+      "Severity": {
+        "enum": [
+          "LOW",
+          "MEDIUM",
+          "HIGH",
+          "UNKNOWN"
+        ],
+        "title": "Severity",
+        "type": "string"
       },
       "StatusEvent": {
         "description": "One line of a payment's history.",
@@ -3261,6 +3302,27 @@
     "/risk/assessments": {
       "post": {
         "operationId": "create_risk_assessments_post",
+        "parameters": [
+          {
+            "description": "Optional. Retrying with the same key and body returns the same assessment instead of making another.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9._:-]{1,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. Retrying with the same key and body returns the same assessment instead of making another.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3286,7 +3348,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -3296,11 +3358,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
             "description": "Payment not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Idempotency-Key was used for a different request, or that request is still being assessed."
           },
           "422": {
             "content": {
@@ -3311,29 +3383,29 @@
                       "$ref": "#/components/schemas/HTTPValidationError"
                     },
                     {
-                      "$ref": "#/components/schemas/RiskError"
+                      "$ref": "#/components/schemas/ProblemDetail"
                     }
                   ]
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Invalid request"
           },
           "502": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
-            "description": "Backend C sent a payment that could not be read. No assessment was made."
+            "description": "Backend C sent data that could not be read. No assessment was made."
           },
           "503": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -3380,7 +3452,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -3390,7 +3462,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -3447,7 +3519,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -3457,7 +3529,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -3497,6 +3569,39 @@
               "title": "Invoice Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Page size. Default: the whole history.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Default: the whole history.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Records to skip, oldest first.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Records to skip, oldest first.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -3518,7 +3623,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -3558,6 +3663,39 @@
               "title": "Payment Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Page size. Default: the whole history.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Default: the whole history.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Records to skip, oldest first.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Records to skip, oldest first.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -3579,7 +3717,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -3619,6 +3757,39 @@
               "title": "Supplier Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Page size. Default: the whole history.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Default: the whole history.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Records to skip, oldest first.",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Records to skip, oldest first.",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -3640,7 +3811,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RiskError"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },

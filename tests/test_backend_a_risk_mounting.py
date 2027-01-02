@@ -41,7 +41,7 @@ MAIN_ROUTES = {
     ("GET", "/payments/{payment_id}"), ("GET", "/payments/{payment_id}/reconciliation"),
     ("GET", "/payments/{payment_id}/status"), ("POST", "/payments/{payment_id}/status"),
     ("POST", "/quotes"), ("POST", "/reconcile"), ("POST", "/reconciliation-runs"),
-    ("GET", "/reconciliation-runs/{run_id}"),
+    ("GET", "/reconciliation-runs/{run_id}"), ("GET", "/arrival-estimates"),
 }
 
 

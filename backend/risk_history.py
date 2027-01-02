@@ -40,12 +40,18 @@ class AssessmentRecord:
     insufficient_history: tuple[str, ...] = ()
 
 
+class IdempotencyConflict(Exception):
+    """An Idempotency-Key names a different request, or one still in progress."""
+
+
 class AssessmentRepository(Protocol):
-    def add(self, record: AssessmentRecord) -> None: ...
+    def add(self, record: AssessmentRecord, idempotency_key: Optional[str] = None) -> None: ...
     def get(self, assessment_id: str) -> Optional[AssessmentRecord]: ...
     def by_payment(self, payment_id: str) -> tuple[AssessmentRecord, ...]: ...
     def by_invoice(self, invoice_id: str) -> tuple[AssessmentRecord, ...]: ...
     def by_supplier(self, supplier_id: str) -> tuple[AssessmentRecord, ...]: ...
+    def reserve(self, key: str, fingerprint: str) -> Optional[str]: ...
+    def release(self, key: str) -> None: ...
 
 
 class InMemoryAssessmentRepository:
@@ -53,13 +59,37 @@ class InMemoryAssessmentRepository:
 
     def __init__(self) -> None:
         self._records: dict[str, AssessmentRecord] = {}
+        # key -> (request fingerprint, assessment_id or None while in progress)
+        self._keys: dict[str, tuple[str, Optional[str]]] = {}
         self._lock = threading.Lock()
 
-    def add(self, record: AssessmentRecord) -> None:
+    def add(self, record: AssessmentRecord, idempotency_key: Optional[str] = None) -> None:
         with self._lock:
             if record.assessment_id in self._records:
                 raise ValueError("assessment_id already exists; history is never overwritten.")
             self._records[record.assessment_id] = record
+            if idempotency_key is not None and idempotency_key in self._keys:
+                fingerprint, _ = self._keys[idempotency_key]
+                self._keys[idempotency_key] = (fingerprint, record.assessment_id)
+
+    def reserve(self, key: str, fingerprint: str) -> Optional[str]:
+        """See ``SqliteAssessmentRepository.reserve``."""
+        with self._lock:
+            if key not in self._keys:
+                self._keys[key] = (fingerprint, None)
+                return None
+            known, assessment_id = self._keys[key]
+            if known != fingerprint:
+                raise IdempotencyConflict("Idempotency-Key was already used for a different request.")
+            if assessment_id is None:
+                raise IdempotencyConflict(
+                    "A request with this Idempotency-Key is still being assessed. Retry shortly.")
+            return assessment_id
+
+    def release(self, key: str) -> None:
+        with self._lock:
+            if key in self._keys and self._keys[key][1] is None:
+                del self._keys[key]
 
     def get(self, assessment_id: str) -> Optional[AssessmentRecord]:
         with self._lock:

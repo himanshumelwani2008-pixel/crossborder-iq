@@ -76,7 +76,7 @@ class RiskService:
         self._local: Optional[tuple[object, object, dict[str, Reconciliation]]] = None
 
     def assess(self, payment_id: str, documents: Optional[Collection[str]] = None,
-               stage: str = "monitoring") -> AssessmentRecord:
+               stage: str = "monitoring", idempotency_key: Optional[str] = None) -> AssessmentRecord:
         """Fetch a payment from the payment service and assess it.
 
         Raises:
@@ -87,11 +87,12 @@ class RiskService:
         payment = self.payments.get_payment(payment_id)
         if payment is None:
             raise PaymentNotFound(f"Payment {payment_id} was not found.")
-        return self.assess_payment(payment, documents, stage)
+        return self.assess_payment(payment, documents, stage, idempotency_key)
 
     def assess_payment(self, payment: PaymentData,
                        documents: Optional[Collection[str]] = None,
-                       stage: str = "monitoring") -> AssessmentRecord:
+                       stage: str = "monitoring",
+                       idempotency_key: Optional[str] = None) -> AssessmentRecord:
         """Assess payment details handed over directly (for example by Backend C).
 
         ``stage="pre_payment"`` ignores bank lines and settlement, which cannot
@@ -135,7 +136,10 @@ class RiskService:
             data_confidence=result.data_confidence,
             insufficient_history=result.insufficient_history,
         )
-        self.repository.add(record)
+        if idempotency_key is None:
+            self.repository.add(record)
+        else:  # saved in the same step as the key, so a retry finds this record
+            self.repository.add(record, idempotency_key=idempotency_key)
         return record
 
     def _reconciliation(
