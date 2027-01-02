@@ -4,12 +4,18 @@ Saved runs are never changed or deleted. These rules sit on top of them:
 
 * Two statement rows are the SAME debit when date, amount, reference and
   description agree. Line IDs may be renumbered between uploads.
-* A payment that has a confirmed debit and then shows any other debit with its
-  reference is no longer presented as confirmed. Both are shown for review with
-  REFERENCE_DUPLICATE. The first confirmation stays in its saved run.
-* After a confirmation, a later row that carries the payment's reference but
-  cannot be verified, or that fits only this payment under a blank or unknown
-  reference, also removes the confirmation.
+* A payment that has a confirmed debit and then shows another readable debit
+  with its reference (different date, amount, reference or text), or its
+  reference on two lines of one statement, is no longer presented as
+  confirmed. Both are shown for review with REFERENCE_DUPLICATE. The first
+  confirmation stays in its saved run.
+* After a confirmation, a later row that only raises doubt keeps the
+  confirmation (Option A, 2027-01-02 brief, for Backend C owner review). The
+  row is listed beside it under ``candidates`` with its own codes. Rows that
+  raise doubt: one that carries the payment's reference but cannot be read
+  (non-INR, unreadable amount or date); one with a blank or unknown reference
+  that fits only this payment; and one that cannot be compared with a
+  confirmation saved without line contents (POSSIBLE_REPEAT_UPLOAD).
 * A debit that already confirmed one payment cannot confirm another.
 * A rejected upload that named a payment stays visible for that payment.
 
@@ -124,11 +130,12 @@ def _fits_only(connection: sqlite3.Connection, row: dict[str, Any]) -> bool:
 
 
 def _conflicts(connection: sqlite3.Connection, rows: list[dict[str, Any]]
-               ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], str]:
+               ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], str]:
     """What contradicts the first confirmation in ``rows`` (one payment's evidence).
 
-    Returns (other readable debits with the reference, later rows that cannot be
-    verified against it, the code to put on the debits).
+    Returns (other readable debits that prove a second debit, later rows that
+    prove one without being comparable, rows that only raise doubt, the code
+    to put on the debits). Only the first two withdraw the confirmation.
     """
     first = next(r for r in rows if r["kind"] == "confirmed")
     debits = [r for r in rows if r["by_reference"] and r["kind"] != "unmatched"]
@@ -145,11 +152,18 @@ def _conflicts(connection: sqlite3.Connection, rows: list[dict[str, Any]]
         or "REFERENCE_DUPLICATE" in _codes(r["result"])
         # blank or unknown reference, fitting this payment
         or (not r["by_reference"] and _fits_only(connection, r)))]
-    relations = ({relation(r["identity"], first["identity"]) for r in others}
-                 if first["identity"] else {"unsure"} if others else set())
-    if any("REFERENCE_DUPLICATE" in _codes(r["result"]) for r in unverified):
-        relations.add("different")
-    return others, unverified, _code(relations)
+    # Proof of a second debit: a readable debit that differs from the confirmed
+    # one, or the reference on two lines of one statement.
+    proved = ([r for r in others if relation(r["identity"], first["identity"]) == "different"]
+              if first["identity"] else [])
+    repeated = [r for r in unverified if "REFERENCE_DUPLICATE" in _codes(r["result"])]
+    # A debit that cannot be compared with the confirmation is shown for review as a
+    # possible repeat upload; unusable rows are already for review and keep their codes.
+    doubt = [dict(r, result=_for_review(r["result"], r["payment_id"], "POSSIBLE_REPEAT_UPLOAD"))
+             for r in others if r not in proved]
+    doubt += [r for r in unverified if r not in repeated]
+    relations = {"different"} if proved or repeated else set()
+    return proved, repeated, doubt, _code(relations)
 
 
 def _rows(connection: sqlite3.Connection, where: str, *values: Any) -> list[dict[str, Any]]:
@@ -239,7 +253,7 @@ def apply_earlier_runs(connection: sqlite3.Connection, results: list[dict[str, A
         if seen - {"same"}:
             results[index] = _for_review(result, payment_id, _code(seen))
         elif was_confirmed:
-            others, unverified, code = _conflicts(connection, rows)
+            others, unverified, _, code = _conflicts(connection, rows)
             if others or unverified:  # a standing conflict is not cleared by re-sending
                 results[index] = _for_review(result, payment_id, code)
         elif any(other != payment_id and _could_reuse(line, debit) for other, debit in used):
@@ -265,15 +279,19 @@ def view_of(connection: sqlite3.Connection, payment_id: str,
     rejected = [r for r in candidates if r["result"]["method"] == "invalid_data"]
     if confirmed:
         first = confirmed[0]
-        others, unverified, code = _conflicts(connection, rows)
+        others, unverified, doubt, code = _conflicts(connection, rows)
         if not others and not unverified:
-            return first["seq"], {"confirmed": [first["result"]], "unmatched": [],
-                                  "candidates": distinct(rejected)}
+            # Doubtful rows keep their own codes beside the confirmation they do not disprove.
+            beside = doubt + [r for r in rejected if r not in doubt]
+            latest = max([first, *doubt], key=lambda r: r["seq"])
+            return latest["seq"], {"confirmed": [first["result"]], "unmatched": [],
+                                   "candidates": distinct(beside)}
         conflict = [dict(r, result=_for_review(r["result"], payment_id, code))
                     for r in [first, *others]]
         # Unverifiable rows keep their own codes, so a reader sees what is wrong with them.
-        conflict += unverified
-        conflict += [r for r in rejected if r not in others and r not in unverified]
+        conflict += unverified + doubt
+        conflict += [r for r in rejected if r not in others and r not in unverified
+                     and r not in doubt]
         latest = max(others + unverified, key=lambda r: r["seq"])
         return latest["seq"], {"confirmed": [], "unmatched": [],
                                "candidates": distinct(conflict)}

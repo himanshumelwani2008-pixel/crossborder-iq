@@ -118,20 +118,22 @@ def test_second_debit_after_upgrade_is_not_confirmed():
     assert confirmed(payment) == [] and "REFERENCE_DUPLICATE" in codes(latest(payment["payment_id"]))
 
 
-def test_unverifiable_history_goes_to_review():
+def test_unverifiable_history_keeps_the_confirmation_and_goes_to_review():
+    """Option A: a row that cannot be compared raises doubt; it does not disprove."""
     payment = initiated()
     run([line(payment)])
     as_before_upgrade()
     assert run([line(payment)])["summary"]["matched"] == 0  # cannot prove it is a re-upload
-    assert confirmed(payment) == []
+    assert confirmed(payment) == ["L1"]
     assert "POSSIBLE_REPEAT_UPLOAD" in codes(latest(payment["payment_id"]))
+    assert bank_result(payment["payment_id"])[0] == 30  # unresolved: the floor holds
 
 
-@pytest.mark.parametrize("change, code", [
-    ({"amount_difference_inr": "9.00"}, "REFERENCE_DUPLICATE"),   # provably another debit
-    ({"bank_line_id": "L2"}, "POSSIBLE_REPEAT_UPLOAD"),           # renumbered, or another
+@pytest.mark.parametrize("change, code, kept", [
+    ({"amount_difference_inr": "9.00"}, "REFERENCE_DUPLICATE", []),        # provably another debit
+    ({"bank_line_id": "L2"}, "POSSIBLE_REPEAT_UPLOAD", ["L1"]),            # renumbered, or another
 ])
-def test_two_old_confirmations_conflict_after_upgrade(change, code):
+def test_two_old_confirmations_conflict_after_upgrade(change, code, kept):
     payment = initiated()
     run([line(payment, "L1")])
     as_before_upgrade()  # the old code confirmed a second row without complaint
@@ -142,7 +144,7 @@ def test_two_old_confirmations_conflict_after_upgrade(change, code):
         new = connection.execute("INSERT INTO reconciliation_runs (run_id, body) VALUES (?, ?)",
                                  ("RUN-OLD2", json.dumps(again))).lastrowid
         connection.execute("INSERT INTO run_payments VALUES (?, ?)", (new, payment["payment_id"]))
-    assert confirmed(payment) == []
+    assert confirmed(payment) == kept
     assert code in codes(latest(payment["payment_id"]))
 
 
@@ -241,19 +243,28 @@ def bank_result(payment_id):
     ({"reference": ""}, "REFERENCE_MISSING", (30, ["BANK_POSSIBLE_MATCH"])),
     ({"reference": "ZZZ"}, "REFERENCE_NOT_ON_PAYMENT", (30, ["BANK_REFERENCE_MISMATCH"])),
 ])
-def test_unverifiable_later_row_removes_confirmation(change, code, scored):
+def test_unverifiable_later_row_keeps_the_confirmation(change, code, scored):
+    """Option A: the confirmation stays; the doubtful row is listed beside it with its code.
+
+    Backend B's score is the same as when the confirmation was withdrawn: the row is
+    still under review and the unresolved floor applies.
+    """
     payment = initiated()
     pid = payment["payment_id"]
     first = run([line(payment, "L1")])
     run([line(payment, "L2", **change)])
-    assert confirmed(payment) == []
-    assert {code, "POSSIBLE_REPEAT_UPLOAD"} <= codes(latest(pid))
+    view = latest(pid)
+    assert confirmed(payment) == ["L1"]
+    assert [c["bank_line_id"] for c in view["candidates"]] == ["L2"]
+    assert code in codes(view) and "POSSIBLE_REPEAT_UPLOAD" not in codes(view)
+    assert "REFERENCE_DUPLICATE" not in codes(view)  # doubt is not proof of a second debit
     assert bank_result(pid) == scored
     assert client.get(f"/reconciliation-runs/{first['run_id']}").json() == first
-    again = run([line(payment, "L1")])  # neither the run nor the view is restored
-    assert again["summary"]["matched"] == 0 and confirmed(payment) == []
+    again = run([line(payment, "L1")])  # the same debit again: still confirmed, doubt kept
+    assert again["summary"]["matched"] == 1 and confirmed(payment) == ["L1"]
+    assert code in codes(latest(pid))
     run([line(payment, "X", reference="OTHER", debit_inr="5.00")])
-    assert confirmed(payment) == [] and code in codes(latest(pid))
+    assert confirmed(payment) == ["L1"] and code in codes(latest(pid))
 
 
 def test_same_debit_listed_twice_in_a_later_statement_is_not_confirmed():
@@ -280,7 +291,9 @@ def test_a_bad_row_for_one_payment_leaves_the_other_confirmed():
     first, other = initiated(), second_payment()
     run([line(first, "L1"), line(other, "L2")])
     run([line(first, "L3", currency="USD"), line(other, "L2")])
-    assert confirmed(first) == [] and confirmed(other) == ["L2"]
+    assert confirmed(first) == ["L1"] and confirmed(other) == ["L2"]
+    assert "CURRENCY_NOT_INR" in codes(latest(first["payment_id"]))
+    assert codes(latest(other["payment_id"])) == set()
 
 
 def test_blank_reference_row_for_a_payment_still_waiting_keeps_the_confirmation():
@@ -298,3 +311,27 @@ def test_another_payments_debit_resent_without_reference_keeps_the_confirmation(
          line(other, "L2", description="REMITTANCE Invented Supplier B")])
     run([line(other, "L2", reference="", description="REMITTANCE Invented Supplier B")])
     assert confirmed(first) == ["L1"]
+
+
+def test_backend_b_sees_rows_listed_beside_a_confirmation():
+    """A confirmation alone scores nothing; with a row beside it, the floor holds."""
+    payment = initiated()
+    pid = payment["payment_id"]
+    run([line(payment, "L1")])
+    assert bank_result(pid) == (0, [])
+    run([line(payment, "L2", debit_inr="abc")])
+    rec = from_view(latest(pid), pid)
+    assert rec.confirmed and rec.candidates
+    result = evaluate(base(payment=risk_payment(status="processing"), reconciliation=rec))
+    assert result.risk_score == 30
+    assert any("confirmed bank debit exists" in w for w in result.warnings)
+    assert any("AMOUNT_INVALID" in w for w in result.warnings)
+
+
+def test_a_genuine_second_debit_still_removes_the_confirmation():
+    """Proof of another debit (readable, same reference, different contents) is not doubt."""
+    payment = initiated()
+    run([line(payment, "L1")])
+    run([line(payment, "L2", debit_inr="5.00")])
+    assert confirmed(payment) == [] and "REFERENCE_DUPLICATE" in codes(latest(payment["payment_id"]))
+    assert "BANK_DUPLICATE_REFERENCE" in bank_result(payment["payment_id"])[1]

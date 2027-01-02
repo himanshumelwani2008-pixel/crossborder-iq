@@ -402,8 +402,15 @@ def _check_bank(data: AssessmentInput, c: _Collector) -> None:
         if settled:  # the money should have left, and nothing confirms it
             c.unresolved.append("reconciliation")
         return
-    if rec.confirmed:
+    if rec.confirmed and not rec.candidates:
         return
+    # Rows Backend C lists beside a confirmation (Option A) are still under review:
+    # they are scored like any other candidate, and unresolved evidence keeps the
+    # floor, so keeping the confirmation never lowers the score.
+    if rec.confirmed:
+        c.warnings.append("A confirmed bank debit exists, but Backend C lists other bank "
+                          "rows for this payment for review.")
+        c.unresolved.append("reconciliation")
     me, run = f"payment:{payment.payment_id}", f"reconciliation_run:{rec.run_id}"
 
     def refs(item):

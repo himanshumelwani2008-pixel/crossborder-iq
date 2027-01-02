@@ -1,8 +1,9 @@
 """Reconciliation endpoints. Backend C's rules are the only authoritative matcher."""
 
 from collections import Counter
+from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header, Response
 
 from app.errors import documented, error
 from app.loaders.priority3 import DataError
@@ -30,17 +31,31 @@ def reconcile_statement(request: ReconcileRequest):
     }
 
 
+IDEMPOTENCY_KEY_PATTERN = r"^[A-Za-z0-9._:-]{1,100}$"
+
+
 @router.post("/reconciliation-runs", response_model=Run, status_code=201,
-             responses=documented(503))
-def create_run(request: RunRequest):
+             responses=documented(409, 503))
+def create_run(request: RunRequest, response: Response,
+               idempotency_key: Annotated[str | None, Header(
+                   alias="Idempotency-Key", pattern=IDEMPOTENCY_KEY_PATTERN,
+                   description="Optional. A retry with the same key and body returns the run "
+                               "already saved (Idempotent-Replayed: true). The same key with "
+                               "another body is 409 IDEMPOTENCY_KEY_REUSED.")] = None):
     """Reconcile a statement against one payment source and save the result."""
     try:
-        return reconciliation_runs.create(
-            request.payment_source, [t.model_dump() for t in request.transactions])
+        run, replayed = reconciliation_runs.create_once(
+            request.payment_source, [t.model_dump() for t in request.transactions],
+            idempotency_key)
+    except reconciliation_runs.IdempotencyKeyReused as problem:
+        return error(409, "IDEMPOTENCY_KEY_REUSED", str(problem))
     except reconciliation_runs.SourceUnavailable as problem:
         return error(503, "DATA_UNAVAILABLE", str(problem))
     except DataError as problem:
         return error(503, "DATA_ERROR", str(problem))
+    if replayed:
+        response.headers["Idempotent-Replayed"] = "true"
+    return run
 
 
 @router.get("/reconciliation-runs/{run_id}", response_model=Run, responses=documented(404))

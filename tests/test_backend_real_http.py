@@ -196,3 +196,38 @@ def test_risk_history_is_durable_and_shared_by_workers(folder):
             assert one.status_code == 200
     finally:
         stop(process)
+
+
+def test_statement_retries_save_one_run_across_workers_and_restarts(folder):
+    port = free_port()
+    env = c_env(folder)
+    process = serve("app.main:app", port, env, "--workers", "2")
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30) as c:
+            payment = sent_payment(c, "INV-E1")
+            body = {"payment_source": "api", "transactions": [{
+                "bank_line_id": "L1", "value_date": TODAY_IST,
+                "debit_inr": payment["total_debit_inr"], "reference": payment["reference"],
+                "description": "OUTWARD REMITTANCE Invented Supplier"}]}
+
+            def send(_):
+                return c.post("/reconciliation-runs", json=body,
+                              headers={"Idempotency-Key": "stmt-http"})
+
+            with ThreadPoolExecutor(8) as pool:
+                replies = list(pool.map(send, range(8)))
+            assert {r.status_code for r in replies} == {201}
+            ids = {r.json()["run_id"] for r in replies}
+            assert len(ids) == 1
+    finally:
+        stop(process)
+    process = serve("app.main:app", port, env)
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=30) as c:
+            again = c.post("/reconciliation-runs", json=body, headers={"Idempotency-Key": "stmt-http"})
+            assert again.status_code == 201 and again.json()["run_id"] in ids
+            assert again.headers["Idempotent-Replayed"] == "true"
+            view = c.get(f"/payments/{payment['payment_id']}/reconciliation").json()
+            assert [x["bank_line_id"] for x in view["reconciliation"]["confirmed"]] == ["L1"]
+    finally:
+        stop(process)

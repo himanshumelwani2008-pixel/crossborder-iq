@@ -1,5 +1,6 @@
 """Run the reconciliation rules and keep every run in SQLite."""
 
+import hashlib
 import json
 import logging
 import uuid
@@ -25,6 +26,30 @@ class SourceUnavailable(Exception):
     """The requested payment source is not set up."""
 
 
+class IdempotencyKeyReused(Exception):
+    """The Idempotency-Key was already used for a different statement or source."""
+
+
+def _fingerprint(source: str, transactions: list[dict[str, Any]]) -> str:
+    text = json.dumps({"payment_source": source, "transactions": transactions},
+                      sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _replay(connection: Any, key: str, fingerprint: str) -> dict[str, Any] | None:
+    """The run already saved for ``key``, or None. Raises IdempotencyKeyReused."""
+    row = connection.execute(
+        "SELECT i.request_fingerprint, r.body FROM run_idempotency i "
+        "JOIN reconciliation_runs r ON r.run_id = i.run_id WHERE i.idempotency_key = ?",
+        (key,)).fetchone()
+    if row is None:
+        return None
+    if row[0] != fingerprint:
+        raise IdempotencyKeyReused("Idempotency-Key was already used for a different request")
+    saved: dict[str, Any] = json.loads(row[1])
+    return saved
+
+
 def _record(payment: Payment) -> PaymentRecord:
     initiated = next(
         (e.changed_on for e in payment.history if e.status.value == "INITIATED"), None)
@@ -46,7 +71,22 @@ def records(source: str) -> list[PaymentRecord]:
     return [_record(dataset.payments[key]) for key in sorted(dataset.payments)]
 
 
-def create(source: str, transactions: list[dict[str, Any]]) -> dict[str, Any]:
+def create(source: str, transactions: list[dict[str, Any]],
+           idempotency_key: str | None = None) -> dict[str, Any]:
+    """Reconcile and save a run. See ``create_once`` for retries."""
+    return create_once(source, transactions, idempotency_key)[0]
+
+
+def create_once(source: str, transactions: list[dict[str, Any]],
+                idempotency_key: str | None = None) -> tuple[dict[str, Any], bool]:
+    """(run, replayed). With a key, a retry of the same request returns the run
+    already saved instead of saving another; the key is kept with the run."""
+    fingerprint = _fingerprint(source, transactions) if idempotency_key else ""
+    if idempotency_key:
+        with db.connect() as connection:
+            earlier = _replay(connection, idempotency_key, fingerprint)
+        if earlier is not None:
+            return earlier, True
     payments = records(source)
     results = reconcile(payments, transactions)
     days = [day for day, _ in (parse_date(t.get("value_date")) for t in transactions) if day]
@@ -62,6 +102,10 @@ def create(source: str, transactions: list[dict[str, Any]]) -> dict[str, Any]:
         "thresholds_are_provisional": True,
     }
     with db.connect(write=True) as connection:  # check and save under one lock
+        if idempotency_key:  # a retry that raced this one may have saved first
+            earlier = _replay(connection, idempotency_key, fingerprint)
+            if earlier is not None:
+                return earlier, True
         evidence.index_old_runs(connection)
         evidence.apply_earlier_runs(connection, results, found)
         counts = Counter(r["result"] for r in results)
@@ -76,9 +120,13 @@ def create(source: str, transactions: list[dict[str, Any]]) -> dict[str, Any]:
             [(seq, str(p.payment_id)) for p in payments])
         assert seq is not None
         evidence.record(connection, seq, results, found)
+        if idempotency_key:
+            connection.execute("INSERT INTO run_idempotency VALUES (?, ?, ?)",
+                               (idempotency_key, fingerprint, run["run_id"]))
     logger.info("reconciliation run run_id=%s payments=%d lines=%d",
                 run["run_id"], len(payments), len(transactions))
-    return json.loads(body)
+    saved: dict[str, Any] = json.loads(body)
+    return saved, False
 
 
 def get(run_id: str) -> dict[str, Any] | None:

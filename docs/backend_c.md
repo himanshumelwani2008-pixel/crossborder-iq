@@ -18,7 +18,7 @@ This page replaces the earlier phase notes. Examples were produced by running th
 | `GET /payments`, `GET /payments/{id}` | records; filters status, supplier_id, invoice_id, source_generation | 404, 503 |
 | `GET/POST /payments/{id}/status` | history and transitions | 404; 409 `TRANSITION_NOT_ALLOWED`, `READ_ONLY_PAYMENT`; 422 `REASON_REQUIRED` |
 | `POST /reconcile` | preview against mock payments, not saved | 422 |
-| `POST /reconciliation-runs` | reconcile and save; `payment_source` `mock`, `priority3` or `api` | 422, 503 |
+| `POST /reconciliation-runs` | reconcile and save; `payment_source` `mock`, `priority3` or `api`; optional `Idempotency-Key` | 409 `IDEMPOTENCY_KEY_REUSED`; 422; 503 `DATA_UNAVAILABLE`, `DATA_ERROR` |
 | `GET /reconciliation-runs/{run_id}` | a saved run | 404 |
 | `GET /payments/{id}/reconciliation` | newest run that included the payment, or `null` | 404 |
 
@@ -264,13 +264,20 @@ GET /payments/PAY-9B79821518EA/reconciliation
 `GET /payments/{id}/reconciliation` takes every saved run into account. Saved runs never change.
 
 * Same debit: date, amount, reference and description all agree. Line IDs may differ.
-* A confirmed payment that later shows another debit with its reference has an empty `confirmed`.
-  Both debits are in `candidates` with `REFERENCE_DUPLICATE`.
-* After a confirmation, these later rows also empty `confirmed`, with their own codes kept:
-  a row with the payment's reference that is non-INR or has an unreadable amount or date;
-  the reference on two lines of one statement; a blank or unknown reference row that fits
-  the payment (unless it may belong to a payment still awaiting its debit, or repeats another
-  payment's confirmed debit). The confirmed debit is returned with `POSSIBLE_REPEAT_UPLOAD`.
+* **Proof of a second debit empties `confirmed`.** That is another *readable* debit with the
+  payment's reference (different date, amount, reference or text), or the reference on two lines
+  of one statement. Both debits are in `candidates` with `REFERENCE_DUPLICATE`.
+* **Doubt keeps the confirmation (Option A, for Backend C owner review).** These later rows
+  stay in `candidates` beside the unchanged `confirmed` entry, with their own codes:
+  - a row with the payment's reference that is non-INR or has an unreadable amount or date;
+  - a blank or unknown reference row that fits only this payment (unless it may belong to a
+    payment still awaiting its debit, or repeats another payment's confirmed debit);
+  - a debit that cannot be compared with a confirmation saved without line contents
+    (`POSSIBLE_REPEAT_UPLOAD`).
+
+  Such a row never creates a confirmation or proves a duplicate. Re-sending the same debit keeps
+  the confirmation, and the doubt stays listed. Backend B reads both: the score is held at the
+  unresolved floor (30), the same as before this change.
 * A debit that confirmed one payment cannot confirm another (same date, amount and description).
 * Rejected uploads that named a payment stay in `candidates`, also beside a confirmation.
 * Suggestions and ambiguous lines (no usable reference) come from the newest run that had any.
@@ -282,6 +289,21 @@ Two problem codes are added to the original 13:
 |---|---|
 | `POSSIBLE_REPEAT_UPLOAD` | cannot tell whether a later row is a repeat or a second debit |
 | `LINE_ALREADY_USED` | may be a debit that already confirmed another payment |
+
+### Retries: `Idempotency-Key` on `POST /reconciliation-runs` (for Backend C owner review)
+
+| Request | Result |
+|---|---|
+| no key | a new run every time (unchanged) |
+| same key, same `payment_source` and `transactions` | `201` with the run already saved, `Idempotent-Replayed: true`; nothing is saved |
+| same key, different body | `409 IDEMPOTENCY_KEY_REUSED`; nothing is saved |
+| malformed key | `422 INVALID_REQUEST` (1–100 characters from `A-Z a-z 0-9 . _ : -`) |
+
+The key is checked and saved with the run in one write transaction, so concurrent retries
+(also across worker processes) save one run. Keys are stored in `run_idempotency` and kept as
+long as the run; no retention period has been decided. A statement sent again **without** a key
+is a new run. Its evidence is compared with earlier runs as described above, so the same debit
+never confirms twice.
 
 ### Runs saved before this version
 

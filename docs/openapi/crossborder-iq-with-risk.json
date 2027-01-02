@@ -3199,6 +3199,27 @@
       "post": {
         "description": "Reconcile a statement against one payment source and save the result.",
         "operationId": "create_run_reconciliation_runs_post",
+        "parameters": [
+          {
+            "description": "Optional. A retry with the same key and body returns the run already saved (Idempotent-Replayed: true). The same key with another body is 409 IDEMPOTENCY_KEY_REUSED.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9._:-]{1,100}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional. A retry with the same key and body returns the run already saved (Idempotent-Replayed: true). The same key with another body is 409 IDEMPOTENCY_KEY_REUSED.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3219,6 +3240,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
