@@ -27,6 +27,7 @@ DEFAULT_OPERATIONS = {
     ("get", "/payments/{payment_id}/reconciliation"), ("get", "/payments/{payment_id}/status"),
     ("post", "/payments/{payment_id}/status"), ("post", "/quotes"), ("post", "/reconcile"),
     ("get", "/arrival-estimates"),
+    ("get", "/pricing-status"),
     ("post", "/reconciliation-runs"), ("get", "/reconciliation-runs/{run_id}")}
 RISK_OPERATIONS = {
     ("post", "/risk/assessments"), ("get", "/risk/assessments/{assessment_id}"),

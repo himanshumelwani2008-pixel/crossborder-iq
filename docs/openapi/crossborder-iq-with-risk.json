@@ -388,6 +388,71 @@
         "title": "BankTransaction",
         "type": "object"
       },
+      "CurrencyStatus": {
+        "properties": {
+          "currency": {
+            "examples": [
+              "USD"
+            ],
+            "title": "Currency",
+            "type": "string"
+          },
+          "pricing_approval": {
+            "description": "Backend A's policy. No value means Data-team approval.",
+            "enum": [
+              "project_supported_unconfirmed",
+              "pending_data_confirmation",
+              "pending_written_approval"
+            ],
+            "title": "Pricing Approval",
+            "type": "string"
+          },
+          "pricing_enabled": {
+            "description": "Backend A prices this currency.",
+            "title": "Pricing Enabled",
+            "type": "boolean"
+          },
+          "quotable": {
+            "description": "Backend A's own pricing gate accepted a test invoice just now (nothing saved).",
+            "title": "Quotable",
+            "type": "boolean"
+          },
+          "rate_in_snapshot": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The FX snapshot has an INR rate for it; null when the snapshot cannot be read.",
+            "title": "Rate In Snapshot"
+          },
+          "unavailable_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The error POST /quotes would return, such as PRICING_NOT_APPROVED or FX_RATE_UNAVAILABLE; null when quotable.",
+            "title": "Unavailable Code"
+          }
+        },
+        "required": [
+          "currency",
+          "pricing_approval",
+          "pricing_enabled",
+          "rate_in_snapshot",
+          "quotable",
+          "unavailable_code"
+        ],
+        "title": "CurrencyStatus",
+        "type": "object"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -1548,6 +1613,64 @@
         "title": "Percentiles",
         "type": "object"
       },
+      "PricingStatus": {
+        "properties": {
+          "confirmed": {
+            "const": false,
+            "description": "No pricing is Data-team approved.",
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "currencies": {
+            "items": {
+              "$ref": "#/components/schemas/CurrencyStatus"
+            },
+            "title": "Currencies",
+            "type": "array"
+          },
+          "fx_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Observation date of the FX snapshot, or null.",
+            "title": "Fx As Of"
+          },
+          "fx_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "FX_SNAPSHOT_INVALID or FX_RATE_STALE when the snapshot cannot be used.",
+            "title": "Fx Problem"
+          },
+          "providers": {
+            "description": "From providers.json, in file order.",
+            "items": {
+              "$ref": "#/components/schemas/ProviderInfo"
+            },
+            "title": "Providers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "currencies",
+          "providers",
+          "fx_as_of",
+          "fx_problem",
+          "confirmed"
+        ],
+        "title": "PricingStatus",
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -1747,6 +1870,30 @@
           "error"
         ],
         "title": "ProviderArrival",
+        "type": "object"
+      },
+      "ProviderInfo": {
+        "properties": {
+          "provider_id": {
+            "examples": [
+              "PROV_A"
+            ],
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "provider_name": {
+            "examples": [
+              "Provider A"
+            ],
+            "title": "Provider Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider_id",
+          "provider_name"
+        ],
+        "title": "ProviderInfo",
         "type": "object"
       },
       "ProviderQuoteOut": {
@@ -3030,6 +3177,38 @@
         "summary": "Write Status",
         "tags": [
           "payments"
+        ]
+      }
+    },
+    "/pricing-status": {
+      "get": {
+        "description": "Per-currency pricing policy and rate availability, and the canonical providers.",
+        "operationId": "pricing_status_pricing_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PricingStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Pricing Status",
+        "tags": [
+          "quotes"
         ]
       }
     },
