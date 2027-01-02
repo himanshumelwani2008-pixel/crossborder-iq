@@ -267,7 +267,7 @@ GET /payments/PAY-9B79821518EA/reconciliation
 * **Proof of a second debit empties `confirmed`.** That is another *readable* debit with the
   payment's reference (different date, amount, reference or text), or the reference on two lines
   of one statement. Both debits are in `candidates` with `REFERENCE_DUPLICATE`.
-* **Doubt keeps the confirmation (Option A, for Backend C owner review).** These later rows
+* **Doubt keeps the confirmation (Option A, approved by Backend C; coordinator, 2027-01-02).** These later rows
   stay in `candidates` beside the unchanged `confirmed` entry, with their own codes:
   - a row with the payment's reference that is non-INR or has an unreadable amount or date;
   - a blank or unknown reference row that fits only this payment (unless it may belong to a
@@ -290,7 +290,7 @@ Two problem codes are added to the original 13:
 | `POSSIBLE_REPEAT_UPLOAD` | cannot tell whether a later row is a repeat or a second debit |
 | `LINE_ALREADY_USED` | may be a debit that already confirmed another payment |
 
-### Retries: `Idempotency-Key` on `POST /reconciliation-runs` (for Backend C owner review)
+### Retries: `Idempotency-Key` on `POST /reconciliation-runs` (approved by Backend C; coordinator, 2027-01-02)
 
 | Request | Result |
 |---|---|

@@ -2,7 +2,7 @@
 
 For a separate frontend that calls the CrossBorder IQ backend. Everything here was checked
 against the code on branch `backend/completion`; §18, §20 and §21 were updated on
-`fullstack/completion` (local). Examples are real replies produced with
+`fullstack/completion`. Examples are real replies produced with
 **synthetic data and invented FX rates** (`scripts/` and the tests show how). Nothing here
 is a real bank, provider, price or rate.
 
@@ -386,7 +386,8 @@ appears in `checks_not_run` with a warning. It is never shown as confirmed.
 ## 18. Retries and idempotency
 
 Two routes take an optional `Idempotency-Key` header (1–100 of `A-Z a-z 0-9 . _ : -`).
-Both are **for owner review** (Backend B, Backend C) on `fullstack/completion`.
+Both are approved by their owners (Backend B, Backend C; coordinator, 2027-01-02).
+A save under a key that another request already resolved is refused with `409`.
 
 | Request | Retrying it |
 |---|---|
@@ -427,16 +428,16 @@ See `BACKEND_DEPENDENCY_REGISTER.md` for owners and decisions. In short:
 * currency approvals and the official Data package are pending;
 * all data and prices are synthetic.
 
-## 21. Added on `fullstack/completion` (local, not pushed)
+## 21. Added on `fullstack/completion`
 
 | Route | Purpose | Owner | Notes |
 |---|---|---|---|
 | `GET /arrival-estimates?currency=USD&initiated_at=…` | P10/P50/P90 arrival dates per provider from the synthetic settlement history | Backend A | `guaranteed: false`; `422 INVALID_REQUEST`/`UNSUPPORTED_CURRENCY`; `503 ARRIVAL_DATA_UNAVAILABLE`; no holidays configured (`calendar_note`) |
 | `GET /pricing-status` | which currencies `POST /quotes` can price now, and why not | Backend A | read only; runs the same gate as `POST /quotes`, saves nothing |
-| `GET /risk/{payments,invoices,suppliers}/{id}/assessments?limit&offset` | paged history | Backend B (owner review) | `X-Total-Count` header; oldest first; `limit` 1–200 |
-| `Idempotency-Key` on `POST /risk/assessments` and `POST /reconciliation-runs` | retries | B and C (owner review) | see §18 |
+| `GET /risk/{payments,invoices,suppliers}/{id}/assessments?limit&offset` | paged history | Backend B (approved) | `X-Total-Count` header; oldest first; `limit` 1–200 |
+| `Idempotency-Key` on `POST /risk/assessments` and `POST /reconciliation-runs` | retries | B and C (approved) | see §18 |
 
-**Reconciliation view change (Backend C, Option A, owner review):** after a confirmation,
+**Reconciliation view change (Backend C, Option A, approved):** after a confirmation,
 later rows that only raise doubt no longer empty `confirmed`. Examples are an unreadable or
 non-INR row with the reference, or a blank or unknown reference fitting only this payment.
 Such rows are listed in `candidates` beside it. Only proof of a second debit still empties

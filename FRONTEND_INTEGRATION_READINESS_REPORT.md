@@ -1,6 +1,6 @@
 # Frontend integration readiness report
 
-Date: 2027-01-02. Branch `fullstack/completion` (local, not pushed), built on
+Date: 2027-01-02. Branch `fullstack/completion` (pushed; not merged), built on
 `backend/completion` (GitHub `c2128d0`). Synthetic data only.
 
 ## Classification
@@ -19,8 +19,8 @@ Date: 2027-01-02. Branch `fullstack/completion` (local, not pushed), built on
 | Central client (base URL, timeouts, both error envelopes, safe retries) | COMPLETE | `frontend/src/api/client.ts`, `errors.ts`; 41 vitest tests |
 | Service key kept off the browser | COMPLETE WITH DOCUMENTED LIMITATION | `frontend/server/proxy.mjs`, loopback only; the E2E test checks every request and reply, and the bundle (no maps, no key). It is not authentication |
 | Arrival dates | COMPLETE | `GET /arrival-estimates` (Backend A) |
-| Risk history that survives restarts | COMPLETE WITH DOCUMENTED LIMITATION | `CBIQ_RISK_DB_PATH` (Backend B, for owner review); retention undecided |
-| Statement upload | COMPLETE | CSV in the browser → JSON lines; `Idempotency-Key` (Backend C, for owner review) |
+| Risk history that survives restarts | COMPLETE WITH DOCUMENTED LIMITATION | `CBIQ_RISK_DB_PATH` (Backend B, approved); retention undecided |
+| Statement upload | COMPLETE | CSV in the browser → JSON lines; `Idempotency-Key` (Backend C, approved) |
 | Resolving reviews, releasing held payments | NOT STARTED (by design) | contracts not approved; proposals in `docs/backend_c_decision_proposals.md` |
 | Login and per-user data | BLOCKED BY EXTERNAL OWNER | P1, P2 |
 

@@ -52,7 +52,8 @@ nothing is saved.
 
 A key is 1–100 characters from `A-Z a-z 0-9 . _ : -`. A request that fails (404, 502,
 503) does not use up its key. A reservation left by a request that died mid-assessment
-can be taken over after 60 seconds. Keys are kept as long as the history: no retention
+can be taken over after 60 seconds; if the original request then finishes, its save is
+refused with `409` and nothing is stored, so one key never names two assessments. Keys are kept as long as the history: no retention
 period has been decided, so nothing is deleted. Two requests for the same payment with
 different keys (or none) are two assessments, never treated as duplicates.
 
@@ -65,7 +66,7 @@ With `CBIQ_RISK_DB_PATH` set, history is stored in SQLite (`backend/risk_history
 
 The tables are created if missing and never altered or emptied.
 
-### Confirmation with rows for review (for Backend B owner review)
+### Confirmation with rows for review (approved by Backend B; coordinator, 2027-01-02)
 
 Backend C may now list `candidates` beside a `confirmed` debit (its Option A). The engine
 used to return early on any confirmation. It now scores those candidates like any other

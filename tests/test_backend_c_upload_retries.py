@@ -1,4 +1,4 @@
-"""Backend C (for owner review): Idempotency-Key on POST /reconciliation-runs. Synthetic."""
+"""Backend C: Idempotency-Key on POST /reconciliation-runs. Synthetic."""
 
 import threading
 from concurrent.futures import ThreadPoolExecutor

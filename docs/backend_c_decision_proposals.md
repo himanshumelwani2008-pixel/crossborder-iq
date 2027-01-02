@@ -1,8 +1,9 @@
 # Backend C: decisions and contract proposals (not implemented)
 
-Date: 2027-01-02, branch `fullstack/completion` (local). Each item needs a written
-decision from the owner named. **Nothing here is approved or built.** The safe interim
-behaviour is what the code does today.
+Date: 2027-01-02, branch `fullstack/completion`. C2–C7 and C9 each need a decision from
+the owner named: **nothing in those sections is approved or built**, and the safe interim
+behaviour is what the code does today. C1 (Option A) and C8 are built and approved by
+Backend C (reported by the project coordinator, 2027-01-02).
 
 ## C2. Matching window: 0–5 days or 0–7 days
 
@@ -59,7 +60,7 @@ what evidence is required, how a reversal is recorded, and what the audit trail 
 Interim safeguard: the demo binds to loopback, and the demo proxy refuses other hosts and
 origins. Needs P1/P2 (user identity and ownership). **Owner: project lead.**
 
-## C8. Upload `Idempotency-Key`: implemented for owner review
+## C8. Upload `Idempotency-Key`: implemented and approved
 
 Implemented on `fullstack/completion` (commit `608bae0`), following the contract in the
 earlier brief:
@@ -68,8 +69,8 @@ earlier brief:
 - concurrent retries save one run;
 - the key is persisted with the run.
 
-**Backend C must accept or reject it.** No retention period for keys was decided; they are
-kept with the run.
+Approved by Backend C (coordinator, 2027-01-02). No retention period for keys was decided;
+they are kept with the run.
 
 ## C9. Error contracts
 

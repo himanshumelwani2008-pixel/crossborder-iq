@@ -10,7 +10,7 @@ Saved runs are never changed or deleted. These rules sit on top of them:
   confirmed. Both are shown for review with REFERENCE_DUPLICATE. The first
   confirmation stays in its saved run.
 * After a confirmation, a later row that only raises doubt keeps the
-  confirmation (Option A, 2027-01-02 brief, for Backend C owner review). The
+  confirmation (Option A, 2027-01-02; approved by Backend C). The
   row is listed beside it under ``candidates`` with its own codes. Rows that
   raise doubt: one that carries the payment's reference but cannot be read
   (non-INR, unreadable amount or date); one with a blank or unknown reference

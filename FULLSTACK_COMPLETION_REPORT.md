@@ -1,105 +1,109 @@
 # CrossBorder IQ: full-stack completion report
 
-Date: 2027-01-02. Branch `fullstack/completion` (local, **not pushed**), built on
-`backend/completion` (GitHub `c2128d0`). All data, prices, rates and results are synthetic.
-"For owner review" means the owner has not approved the change in writing.
+Date: 2027-01-02 (final completion stage). Branch `fullstack/completion`, built on
+`backend/completion` (`c2128d0`). All data, prices, rates and results are synthetic.
+
+**Approvals.** The project coordinator stated on 2027-01-02 that Backend B and Backend C have
+approved their relevant changes. Those are marked **approved** below. The approval documents
+themselves are not in the repository. A small Backend B fix made after that statement
+(`4511114`) is listed separately, for Backend B to note.
 
 ## A. Backend A
 
 | Item | Status | Evidence |
 |---|---|---|
-| Arrival Estimator API `GET /arrival-estimates` | COMPLETE | `0c8b541`. Wraps the library unchanged (same results as a direct call); 24 tests. Cut-offs come from `providers.json`; `guaranteed: false`; no holidays configured (stated in `calendar_note`) |
-| `GET /pricing-status` (frontend needs availability without creating quotes) | COMPLETE | `27a661d`. Runs the same gate as `POST /quotes` and saves nothing; 5 tests |
-| Currency restrictions | COMPLETE (unchanged) | USD, EUR and JPY priced; GBP and SGD `pending_data_confirmation`; AED, AUD and CAD `pending_written_approval` |
-| FX | COMPLETE WITH DOCUMENTED LIMITATION | No freshness policy (`not_established`); never substituted. The unofficial snapshot has no EUR, so EUR gives `503 FX_RATE_UNAVAILABLE` |
+| Cost Engine, pricing configuration | COMPLETE WITH DOCUMENTED LIMITATION | Unchanged. USD, EUR and JPY priced as `project_supported_unconfirmed`. GBP and SGD (`pending_data_confirmation`) and AED, AUD and CAD (`pending_written_approval`) return `503 PRICING_NOT_APPROVED` |
+| Arrival Estimator API `GET /arrival-estimates` | COMPLETE | `0c8b541`. Same results as calling the library directly; 24 tests; `guaranteed: false`; no holiday calendars configured (stated in the reply) |
+| `GET /pricing-status` | COMPLETE | `27a661d`. Runs the same gate as `POST /quotes`; saves nothing; 5 tests |
+| FX | COMPLETE WITH DOCUMENTED LIMITATION | No freshness policy (`not_established`); rates are never substituted. The unofficial snapshot has no EUR, so EUR returns `503 FX_RATE_UNAVAILABLE` |
 
 ## B. Backend B
 
 | Item | Status | Evidence |
 |---|---|---|
-| B1 Durable history (restart, multi-worker, ordering, paging, append-only, idempotent schema) | COMPLETE WITH DOCUMENTED LIMITATION: for owner review | `496a1d8`; `CBIQ_RISK_DB_PATH`; 40 tests plus a real 2-worker HTTP test. Retention not decided, so nothing is deleted |
-| B2 `Idempotency-Key` on `POST /risk/assessments` | COMPLETE: for owner review | A retry replays the saved record; another body gets 409; a new key is an intentional reassessment |
-| B3 OpenAPI enums; standalone 422 | COMPLETE: for owner review | Values unchanged. The two error envelopes are **kept**; callers are not broken |
-| B4 0.25% / 40 / floor 30; REFERENCE_DUPLICATE, LINE_ALREADY_USED, POSSIBLE_REPEAT_UPLOAD | COMPLETE | Unchanged. The duplicate 0-point `BANK_DUPLICATE_REFERENCE` entry is deliberate (highest weight per group) and pinned as `[50, 0]` |
-| Engine reads candidates beside a confirmation (needed by C1) | COMPLETE: **needs Backend B compatibility approval** | `608bae0`; every pinned score equals its earlier value (40/30/30/30/30/30/30) |
-| B5 `cf219f8` typing | Verified earlier (23,328 combinations identical). **No written owner approval exists**; none is claimed |
+| Durable SQLite history (restart, several workers, oldest first, paging with `X-Total-Count`, append-only) | COMPLETE, approved | `496a1d8`. Tests include 3 processes × 10 writers and a real 2-worker HTTP server. **Retention undecided**: nothing is deleted |
+| `Idempotency-Key` on `POST /risk/assessments` | COMPLETE, approved | A retry replays the saved assessment; another body gets `409`; no key or a new key is an intentional reassessment |
+| Follow-up `4511114` (after the approval) | COMPLETE, for Backend B to note | If a key was taken over after 60 s or released, a late save is refused with `409`, so one key never names two assessments. 4 new tests; scoring untouched |
+| OpenAPI enums, standalone 422 | COMPLETE, approved | values unchanged |
+| Candidates beside a confirmation (needed by Option A) | COMPLETE, approved | `608bae0`. Pinned scores unchanged (40/30/30/30/30/30/30) |
+| Thresholds, weights, unresolved floor (0.25% / 40 / 30) | COMPLETE (preserved) | unchanged; pinned by existing tests |
+| `cf219f8` typing fixes | COMPLETE, approved | equivalence checked earlier on 23,328 combinations |
+| One error format (B6) | Not changed (decision open, not blocking) | both formats kept; the frontend reads both |
 
 ## C. Backend C
 
 | Item | Status | Evidence |
 |---|---|---|
-| C1 Keep confirmations when later evidence is only doubtful | COMPLETE: for owner review, **needs Backend B approval** (register C4/B9) | `608bae0`. Unreadable amount or date, non-INR, blank reference, wrong reference and a possible repeat upload keep the confirmation and are listed as candidates. Two genuinely distinct debits, or the same reference twice in one statement, still remove it. The same debit uploaded twice stays confirmed. 10 old C tests updated to the new rule with the same checks; 2 new |
-| C2 Matching window 0–5 vs 0–7 | BLOCKED BY EXTERNAL OWNER | Not changed (0–5). Days −1/0/5/6/7/8 pinned; proposal in `docs/backend_c_decision_proposals.md` |
-| C3 Thresholds | BLOCKED BY EXTERNAL OWNER | Provisional, unchanged |
-| C4 `_could_reuse` false positive | BLOCKED BY EXTERNAL OWNER (needs Data D9) | Reproduced in the live demo: a second payment with the same debit, date and text goes to review (`LINE_ALREADY_USED`). Never a false confirmation. Documented in the demo guide |
-| C5 Resolutions endpoint | NOT STARTED (proposal only) | contract not confirmed; proposal written |
-| C6 Held payments | NOT STARTED (by design) | no release authority invented |
-| C7 Upload authorisation | BLOCKED BY EXTERNAL OWNER | no project-lead policy |
-| C8 Upload `Idempotency-Key` | COMPLETE: for owner review | 10 tests plus a real 2-worker and restart HTTP test |
-| C9 Error contracts | COMPLETE WITH DOCUMENTED LIMITATION | unchanged; adds `IDEMPOTENCY_KEY_REUSED` |
+| Historical confirmations kept on doubtful later evidence (Option A) | COMPLETE, approved | `608bae0`. Invalid amount or date, non-INR, blank or wrong reference and a possible repeat upload keep the confirmation and are listed for review. Two distinct debits, or one reference on two lines, still remove it. The same debit twice stays confirmed |
+| Statement upload `Idempotency-Key` | COMPLETE, approved | 10 tests, plus real HTTP with 2 workers and a restart. Key retention undecided (kept with the run) |
+| Duplicate handling (`REFERENCE_DUPLICATE`, `LINE_ALREADY_USED`, `POSSIBLE_REPEAT_UPLOAD`) | COMPLETE (preserved) | unchanged codes; tests pass |
+| C4 false positive (`_could_reuse`) | BLOCKED BY EXTERNAL OWNER | A second debit with the same amount, date and text but its own reference goes to review. Reproduced in the demo. Needs an authoritative bank-transaction identity (Data D9) and Backend C's rule. Never a false confirmation |
+| Matching window (0–5 vs 0–7) and thresholds | BLOCKED BY EXTERNAL OWNER | unchanged (0–5 days; INR 1 or 0.1%); boundaries pinned. No decision has been given |
+| Review-resolution endpoint | NOT STARTED: contract not confirmed | proposal in `docs/backend_c_decision_proposals.md` |
+| Held-payment release | NOT STARTED: no authority defined | no release authority invented |
+| Upload authorisation | BLOCKED BY EXTERNAL OWNER | needs user identity (P1/P2) |
 
 ## D. Frontend
 
 | Item | Status |
 |---|---|
-| React 19 + Vite 7 + TypeScript 5.9 in `frontend/`, 8 screens, real APIs, no mock data | COMPLETE |
-| Types generated from OpenAPI (`npm run check:api` guards staleness); one client with timeouts, both error envelopes, retries only for safe requests | COMPLETE |
-| Loading, empty and error states; 400/401/403/404/409/422/502/503/504, timeout and invalid replies | COMPLETE (unit tests and E2E) |
-| Key never in the browser: BFF `server/proxy.mjs` (loopback, allow-listed paths and headers, Host/Origin checks, replies containing the key withheld, no source maps) | COMPLETE WITH DOCUMENTED LIMITATION: not authentication, not production-secure |
+| Journey: invoice → provider comparison → arrival estimates → payment creation and tracking → statement upload → reconciliation → risk assessment with explanation → risk and payment history | COMPLETE (verified in a real browser against real servers) |
+| Values come from backend replies only (no mock data; currencies come from `/pricing-status`) | COMPLETE (audited) |
+| Types generated from OpenAPI, with a staleness check; one client with timeouts, both error formats and retries only where safe | COMPLETE |
+| Internal key: held server-side by the local proxy and added only to `/risk`. Never in bundle, served modules, requests or replies (checked by E2E and by live probes of both run modes) | COMPLETE WITH DOCUMENTED LIMITATION: loopback only; not authentication; not production-secure |
 
-## E. Integration
+## E. Verification (run on 2027-01-02, final branch state)
 
-Start with `scripts/fetch_unofficial_demo_data.sh`, then `scripts/run_local_demo.sh`
-(`docs/local_demo.md`). Verified in this session:
+| Check | Python 3.13.18 | Python 3.11.18 |
+|---|---|---|
+| Backend test suite | 1517 passed, 9 skipped | 1517 passed, 9 skipped |
+| Suite with the unofficial data copy | 1524 passed, 2 skipped | 1524 passed, 2 skipped |
+| mypy `app backend` | 0 errors (62 files) | 0 errors (62 files) |
+| OpenAPI export | no drift | no drift |
+| Playwright E2E (12 tests), backend on this version | 12 passed | 12 passed |
 
 | Check | Result |
 |---|---|
-| Backend suite, Python 3.13.18 / 3.11.18 | 1513 passed, 9 skipped / 1513 passed, 9 skipped |
-| mypy `app backend` | 0 errors (62 files). Strict mypy is clean on the new and changed Backend A/B files. It reports 59 errors in modules those files import (`reconciliation.py`, `risk_engine.py` helper `refs`, etc.), none on new lines |
-| ruff (F, E9) | clean |
-| OpenAPI | both documents valid; identical when generated on 3.11 and 3.13; no drift |
-| Frontend: tsc, eslint, vitest, build | pass; 41 unit tests |
-| Playwright E2E, real servers (backend on 3.13 and on 3.11) | 12 passed each. Covers invoice → quotes → arrival → payment → status → CSV statement → reconciliation → retry replay → risk → explanation → reassessment → paged history, plus 503/422/404 (both formats)/409/403/real 502/real 401/timeout/invalid JSON/empty states, and key checks on every request, reply and bundle file |
-| Dev server | served modules contain no key; the server refuses to serve process environment and databases (403) |
+| Strict mypy on the new and changed Backend A/B files | 0 errors in those files. Strict mode also follows imports into older modules (e.g. `reconciliation.py`, the `refs` helper in `risk_engine.py`), which have their own errors; none are in the files checked |
+| ruff 0.17.8 (F, E9) on app, backend, tests, scripts | all checks passed |
+| OpenAPI validation (both documents) | valid |
+| Frontend: `tsc -b`, eslint, vitest, `check:api`, production build | pass; 41/41 unit tests |
+| Secret scan (detect-secrets 1.5.0 on all changed files, plus token and key patterns over all tracked files) | 4 findings, all false positives: 3 example quote digests (SHA-256) and the deliberately invalid `"wrong-key"` in the 401 test. No databases, `.env` files, local data, build output or dependencies are tracked |
+| Local demo, `dev` and `--built` | both start; health, proxy and risk work; key absent from replies and page; Ctrl-C leaves no processes; risk history survives a restart |
 
 ## F. Data
 
-The official package is **still unavailable**. The demo and the data-dependent test runs use
-the unofficial copy from branch `upload/crossborder-iq-2026-12-29` (`8e11df9`), labelled
-`NOT_OFFICIAL.txt`. It is not described as official.
-
-**Suite with that copy, after the xfail removal:** 1520 passed, 2 skipped on 3.13 and on 3.11.
+The **official package is still unavailable.** The demo and the data-dependent runs use the
+unofficial copy from branch `upload/crossborder-iq-2026-12-29` (`8e11df9`), marked
+`NOT_OFFICIAL.txt`.
 
 **Gaps in that copy:**
 - no EUR rate;
-- snapshot dated 2026-12-28;
-- holiday calendars only for US/GB/DE/SG;
+- snapshot dated 2026-12-28, age not checked;
+- holiday calendars only for US/GB/DE/SG, and none configured for arrivals;
 - every Priority 3 invoice already paid.
-
-The archive's own `frontend/index.html` is a separate demo for a different server (`/auth`,
-`/live`, `/score`); it was not used.
 
 ## G. Git state
 
 | Ref | State |
 |---|---|
-| `main` | `bc169d0` (GitHub) |
-| `backend/completion` | `c2128d0` (GitHub; pushed with authorisation) |
-| `backend-a/final-integration` | `01062da` (GitHub) |
-| `integration/complete-backend` | `a4ac531`, untouched |
-| PR #3 | open, not merged |
-| `fullstack/completion` | local only, in `/home/user/cbiq-fullstack`. Commits after `c2128d0`: `0c8b541`, `496a1d8`, `608bae0`, `27a661d`, `7a2d21e`, `e967c1a`, plus the documentation commit that adds this report. Nothing was pushed, amended, force-pushed or merged, and no PR was opened |
+| `fullstack/completion` | pushed with authorisation; see the final reply for the verified SHA |
+| `backend/completion` | `c2128d0`, unchanged |
+| `main` | `bc169d0`, unchanged |
+| `integration/complete-backend` | `a4ac531`, unchanged |
+| PR | none opened |
+| Merges | none |
 
 ## H. Readiness verdict
 
 | Area | Status |
 |---|---|
-| Backend A | COMPLETE WITH DOCUMENTED LIMITATION (pricing approvals and FX policy pending with Data) |
-| Backend B | COMPLETE WITH DOCUMENTED LIMITATION (new work awaits Backend B's written approval; retention undecided) |
-| Backend C | BLOCKED BY EXTERNAL OWNER (window, thresholds, identity, resolutions, held payments, upload authorisation; C1/C8 await approval) |
-| Unified API | COMPLETE WITH DOCUMENTED LIMITATION (two error formats kept; OpenAPI valid, no drift) |
-| Frontend | COMPLETE WITH DOCUMENTED LIMITATION (local demo; no login) |
-| Full-stack demo | COMPLETE WITH DOCUMENTED LIMITATION (local only; unofficial synthetic data; use distinct amounts per payment, see C4) |
-| Production readiness | BLOCKED BY EXTERNAL OWNER (no user authentication or authorisation, official data, and owner approvals) |
+| Backend A | COMPLETE WITH DOCUMENTED LIMITATION (Data pricing approvals, EUR rate, FX policy) |
+| Backend B | COMPLETE WITH DOCUMENTED LIMITATION (approved; retention undecided; `4511114` for B to note) |
+| Backend C | COMPLETE WITH DOCUMENTED LIMITATION for the approved scope. BLOCKED BY EXTERNAL OWNER: window and thresholds, transaction identity (C4), resolutions, held payments, upload authorisation |
+| Unified API | COMPLETE WITH DOCUMENTED LIMITATION (two error formats kept) |
+| Frontend | COMPLETE WITH DOCUMENTED LIMITATION (local demo, no login) |
+| Full-stack demo | COMPLETE WITH DOCUMENTED LIMITATION (local only; unofficial synthetic data; use a distinct amount per payment) |
+| Production readiness | BLOCKED BY EXTERNAL OWNER: no user authentication, authorisation or per-user isolation; official Data package; open Backend C decisions |
 
-The application as a whole is **not complete**: the owner decisions above remain open.
+The application is **not production-ready and not complete**: the blockers above remain.

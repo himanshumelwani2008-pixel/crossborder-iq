@@ -5,11 +5,12 @@ Date: 2027-01-02. All data, prices and rates are synthetic.
 > **Update (later on 2027-01-02):** `backend/completion` was pushed with authorisation and is on
 > GitHub at `c2128d0`; nothing was merged. Later work (Backend A arrival and pricing-status
 > routes, Backend B durable history and idempotency, Backend C Option A and upload idempotency,
-> the frontend) is on the local branch `fullstack/completion`; see `FULLSTACK_COMPLETION_REPORT.md`.
+> the frontend) is on `fullstack/completion` (pushed, not merged); see `FULLSTACK_COMPLETION_REPORT.md`.
 
 **Classification: the whole backend is BLOCKED BY EXTERNAL OWNER.** Two reasons:
 1. There is no user authentication or authorisation.
-2. Several Backend C policies contradict the brief and await their owner.
+2. Backend C decisions remain open: matching window and thresholds, bank-transaction identity,
+   review resolution, held payments and upload authorisation.
 
 The 3 strict xfail markers were removed with Backend B's approval (2027-01-02, register B1).
 The full suite now has no failures.
@@ -25,7 +26,7 @@ What each label means here:
 | Implemented | code exists on the branch |
 | Tested | a test in the suite covers it |
 | Verified | checked by an independent calculation or probe outside the normal tests |
-| Approved | an owner approved it in writing; **none of the new work is approved yet** |
+| Approved | an owner approved it. Backend B's and Backend C's approvals of their changes were reported by the project coordinator on 2027-01-02 |
 
 ## 1. Repository audit
 
@@ -45,8 +46,8 @@ What each label means here:
 | Commit | Parent(s) | What |
 |---|---|---|
 | `f5bc637` | `01062da`, `b9eae08` | local merge: Backend A final integration + Backend C remediation (no conflicts) |
-| `cf219f8` | `f5bc637` | Backend B (for owner review): typing fixes, no behaviour change |
-| `5d7f188` | `cf219f8` | Backend C (for owner review): unused test import |
+| `cf219f8` | `f5bc637` | Backend B: typing fixes, no behaviour change (approved) |
+| `5d7f188` | `cf219f8` | Backend C: unused test import (approved) |
 | `d590677` | `5d7f188` | Backend A: optional CORS |
 | `c3ffbc5` | `d590677` | Backend A: OpenAPI corrections, published documents, contract tests |
 | `bdc36dc` | `c3ffbc5` | Tests: Backend C matching contract |
@@ -60,7 +61,7 @@ What each label means here:
 | Task | Status | Evidence |
 |---|---|---|
 | A1 Cost Engine, formula `A·r·m + (1+t)·r·(F+I+p·A)` | COMPLETE | 180 quote fields recomputed independently with 50-digit Decimal and `ROUND_HALF_UP`: 0 mismatches. USD fees converted at 50-digit precision. Existing tests: zero, negative, tiny, huge, NaN and Infinity inputs. |
-| A2 Arrival Estimator | COMPLETE WITH DOCUMENTED LIMITATION | 136 tests. Timezone, cut-off, business days, holidays, nearest-rank P10/P50/P90, `INSUFFICIENT_DATA` gives no dates, ASCII-strict. **Library only**: no endpoint; none was required. |
+| A2 Arrival Estimator | COMPLETE WITH DOCUMENTED LIMITATION | 136 tests. Timezone, cut-off, business days, holidays, nearest-rank P10/P50/P90, `INSUFFICIENT_DATA` gives no dates, ASCII-strict. Now also served by `GET /arrival-estimates` (`fullstack/completion`, `0c8b541`). |
 | A3 Providers and currencies | COMPLETE WITH DOCUMENTED LIMITATION | Providers `BANK`, `PROV_A`, `PROV_B`, `PROV_C`. Classification below. |
 | A4 `POST /quotes` | COMPLETE | Unicode-digit fix (`e97f98b`) has 18 regression tests; the contract tests validate replies against OpenAPI. |
 | A5 Main application | COMPLETE WITH DOCUMENTED LIMITATION | `create_app()` with `app` kept. Risk routes are off by default; startup is refused without the key; 401 on all 6 routes; CORS optional. The key is a prototype gate, not user authentication. |
@@ -89,8 +90,8 @@ unconfirmed (register D5).
 | B3 Six routes | COMPLETE WITH DOCUMENTED LIMITATION | All 6 mounted and reachable over real HTTP. The contract test validates each reply against OpenAPI. Limitation: no per-user authorisation or data ownership (P2). |
 | B4 B → C integration | COMPLETE | Real two-service tests (`test_end_to_end.py`, `test_backend_real_http.py`): C stopping → 503, history unchanged |
 | B5 Three strict xfails | COMPLETE | Each fails on `a4ac531` and passes on `backend/completion` for the right reason. The markers were removed with Backend B's approval (2027-01-02); the tests stay. The markerless file still fails all three on `a4ac531` (3 failed, 3 passed), so they remain regression checks. |
-| B6 Typing and lint | COMPLETE | 7 mypy errors fixed with no behaviour change (23,328-combination equivalence check); unused import removed. Awaiting owner review (B2). |
-| B7 History persistence | BLOCKED BY EXTERNAL OWNER | In memory only (Backend B's documented design); lost on restart. No idempotency contract (B3, B7). |
+| B6 Typing and lint | COMPLETE | 7 mypy errors fixed with no behaviour change (23,328-combination equivalence check); unused import removed. Approved (B2; coordinator, 2027-01-02). |
+| B7 History persistence | COMPLETE WITH DOCUMENTED LIMITATION | Superseded on `fullstack/completion`: SQLite history (`CBIQ_RISK_DB_PATH`) and `Idempotency-Key`, approved by Backend B (B3, B7); retention undecided. |
 
 ## 4. Backend C
 
@@ -99,14 +100,14 @@ unconfirmed (register D5).
 | C1 Matching contract | COMPLETE WITH DOCUMENTED LIMITATION | 19 boundary tests through the API: days −1/0/5/6/7/8 with and without reference; ±tolerance; INR 1 floor. **Window is 0–5 days, not the 0–7 days stated in the brief** (register C1); code unchanged. |
 | C2 Transaction identity | BLOCKED BY EXTERNAL OWNER | No identity fields exist (D9, D10). Nothing invented. |
 | C3 Tightened duplicate rule (`dca2a27`) | BLOCKED BY EXTERNAL OWNER | the commit does not exist (C3) |
-| C4 Invalid evidence keeps confirmation | FAILED VERIFICATION | `b9eae08` withdraws the confirmation (probe, register C4). Policy decision needed; not changed. |
-| C5 Blank or wrong reference | FAILED VERIFICATION | blank or wrong reference on day +1 withdraws the confirmation; day +6 does not (C4) |
+| C4 Invalid evidence keeps confirmation | COMPLETE | Was FAILED VERIFICATION on `b9eae08`. Option A implemented on `fullstack/completion` (`608bae0`) and approved by Backend C; Backend B's matching change approved (B9). |
+| C5 Blank or wrong reference | COMPLETE | Was FAILED VERIFICATION; covered by Option A (C4 above). |
 | C6 Resolutions endpoint | BLOCKED BY EXTERNAL OWNER | no contract; not implemented (C6) |
 | C7 Held-payment release | BLOCKED BY EXTERNAL OWNER | no workflow (C7) |
 | C8 Historical re-evaluation | BLOCKED BY EXTERNAL OWNER | policy needed (C8); upgrade indexing is covered by C's own tests |
 | C9 Upload authorisation | BLOCKED BY EXTERNAL OWNER | no access control (C9, P1) |
 | C10 `_could_reuse` false positive | COMPLETE WITH DOCUMENTED LIMITATION | still present on `b9eae08` (review only, never a confirmed duplicate); recorded (C5) |
-| C11 `Idempotency-Key` | NOT STARTED | not in any published C code (C10) |
+| C11 `Idempotency-Key` | COMPLETE | Implemented on `fullstack/completion` (`608bae0`) and approved by Backend C (C10). |
 | C12 Error contract | COMPLETE | all five agreed D8 errors plus `503 DATA_ERROR` observed with the `{"error": {code, message}}` envelope; all documented |
 | Persistence and concurrency | COMPLETE | real HTTP with 2 worker processes: 10 parallel payments for one invoice → one 201 and nine 409; one quote used once; 12 parallel uploads → 12 runs and 1 confirmation; restart keeps payments, runs and evidence. Migration: `CREATE TABLE IF NOT EXISTS` plus one-time evidence indexing of old runs (C's upgrade tests, and a real upgrade from an `a4ac531` database in an earlier probe). No rollback; not destructive. |
 
@@ -196,16 +197,14 @@ test was removed.
 CORS headers appear when `CBIQ_CORS_ORIGINS` is set. The OpenAPI descriptions were
 corrected.
 
-## 9. Final blockers
+## 9. Final blockers (updated for `fullstack/completion`)
 
 See the register for the full list. The ones that stop "complete":
 
 | Blocker | Owner | Decision | Impact | Safe interim |
 |---|---|---|---|---|
-| C4/C5 policy contradiction | Backend C (+ Backend B) | choose and implement (C4) | confirmations withdrawn by unverifiable rows | review, never a false confirmation |
 | Date window 0–5 vs 0–7 | Backend C | confirm (C1) | days 6–7 go to review | conservative |
-| Missing Backend C commits | Backend C | publish or withdraw (C3) | Option A, tightened rule and idempotency unverifiable | — |
 | User authentication and authorisation | Project lead | mechanism and ownership model (P1, P2) | nothing user-facing is protected | local only |
-| Durable risk history | Backend B | design (B3) | history lost on restart | one worker; documented |
 | Official Data package and approvals | Data | D1–D11 | currencies and identity limited | refused, never guessed |
-| Merge `b9eae08`; push this branch | Backend C, the user | authorisation (C13, P6) | integration branch behind | local only |
+| Merge `fullstack/completion` | the user | PR and merge authorisation (C13, P6) | integration branch behind | pushed, not merged |
+| `_could_reuse` false positive, transaction identity | Data + Backend C | D9 (C5) | similar debits go to review | review, never a false confirmation |
