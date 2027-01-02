@@ -223,6 +223,47 @@ def test_an_abandoned_reservation_can_be_taken_over(tmp_path, monkeypatch):
     assert repo.reserve("k", "f") is None
 
 
+def test_a_slow_request_cannot_save_a_second_record_after_a_takeover(tmp_path, monkeypatch):
+    """A reservation taken over after 60 s: whichever request saves second is refused,
+    so one key never names two assessments."""
+    repo = SqliteAssessmentRepository(tmp_path / "risk.db")
+    svc = service(repo)
+    assert repo.reserve("k", "f") is None            # request A starts, then stalls
+    later = time.time() + risk_history_sqlite.STALE_RESERVATION_SECONDS + 1
+    monkeypatch.setattr(risk_history_sqlite.time, "time", lambda: later)
+    assert repo.reserve("k", "f") is None            # retry B takes the key over
+    kept = svc.assess("P1", idempotency_key="k")     # B saves
+    with pytest.raises(IdempotencyConflict):
+        svc.assess("P1", idempotency_key="k")        # A finally finishes: refused
+    assert repo.by_payment("P1") == (kept,)
+    assert repo.reserve("k", "f") == kept.assessment_id
+
+
+def test_a_save_under_a_released_key_is_refused(repository):
+    repository.reserve("k", "f")
+    repository.release("k")                          # e.g. another attempt failed and let go
+    with pytest.raises(IdempotencyConflict):
+        service(repository).assess("P1", idempotency_key="k")
+    assert repository.by_payment("P1") == ()
+
+
+def test_a_refused_save_is_a_409_not_a_500(tmp_path, monkeypatch):
+    repo = SqliteAssessmentRepository(tmp_path / "risk.db")
+    client = api(repo)
+    real_reserve = repo.reserve
+
+    def reserve_then_lose_the_key(key, fingerprint):
+        found = real_reserve(key, fingerprint)
+        repo.release(key)                            # the key is gone before the save
+        return found
+
+    monkeypatch.setattr(repo, "reserve", reserve_then_lose_the_key)
+    reply = client.post("/risk/assessments", json={"payment_id": "P1"},
+                        headers={"Idempotency-Key": "k"})
+    assert reply.status_code == 409 and "detail" in reply.json()
+    assert repo.by_payment("P1") == ()
+
+
 # --- Paging --------------------------------------------------------------------
 
 

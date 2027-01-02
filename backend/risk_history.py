@@ -67,10 +67,13 @@ class InMemoryAssessmentRepository:
         with self._lock:
             if record.assessment_id in self._records:
                 raise ValueError("assessment_id already exists; history is never overwritten.")
-            self._records[record.assessment_id] = record
-            if idempotency_key is not None and idempotency_key in self._keys:
-                fingerprint, _ = self._keys[idempotency_key]
+            if idempotency_key is not None:
+                fingerprint, saved = self._keys.get(idempotency_key, ("", "released"))
+                if saved is not None:  # saved by another request, or released
+                    raise IdempotencyConflict(
+                        "Idempotency-Key is no longer reserved for this request; nothing was saved.")
                 self._keys[idempotency_key] = (fingerprint, record.assessment_id)
+            self._records[record.assessment_id] = record
 
     def reserve(self, key: str, fingerprint: str) -> Optional[str]:
         """See ``SqliteAssessmentRepository.reserve``."""

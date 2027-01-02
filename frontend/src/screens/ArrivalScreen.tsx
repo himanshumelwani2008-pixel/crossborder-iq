@@ -1,11 +1,9 @@
 import { useState } from "react";
 
-import { arrivalEstimates } from "../api/endpoints";
+import { arrivalEstimates, pricingStatus } from "../api/endpoints";
 import { Field, Notice, Show } from "../components/common";
 import { navigate, type Route } from "../lib/router";
 import { useLoad } from "../lib/useAsync";
-
-const CURRENCIES = ["USD", "EUR", "GBP", "SGD", "JPY", "AED", "AUD", "CAD"];
 
 /** "2026-01-07T10:00" from a datetime-local input, with the browser's offset. */
 function withOffset(local: string): string | undefined {
@@ -24,6 +22,9 @@ export function ArrivalScreen({ route }: { route: Route }) {
   const start = route.params.get("start") || "";
   const [draftCurrency, setDraftCurrency] = useState(currency);
   const [draftStart, setDraftStart] = useState(start);
+  // The supported currencies come from the backend, not a list kept here.
+  const [pricing] = useLoad((signal) => pricingStatus(signal), "pricing");
+  const currencies = pricing.state === "done" ? pricing.data.currencies.map((c) => c.currency) : [currency];
   const [result, reload] = useLoad(
     (signal) => arrivalEstimates(currency, withOffset(start), signal), `${currency}|${start}`);
 
@@ -36,7 +37,7 @@ export function ArrivalScreen({ route }: { route: Route }) {
       }}>
         <Field label="Currency">
           <select name="currency" value={draftCurrency} onChange={(e) => setDraftCurrency(e.target.value)}>
-            {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
+            {currencies.map((c) => <option key={c}>{c}</option>)}
           </select>
         </Field>
         <Field label="Payment start (your local time)" hint="Leave empty for now.">

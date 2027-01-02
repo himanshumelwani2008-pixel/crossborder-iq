@@ -192,6 +192,8 @@ def build_router(service: RiskService) -> APIRouter:
                 if idempotency_key is not None:
                     service.repository.release(idempotency_key)
                 raise
+        except IdempotencyConflict as error:  # the key was taken over before the save
+            raise HTTPException(409, str(error)) from None
         except PaymentNotFound as error:
             raise HTTPException(404, str(error)) from None
         except PaymentServiceUnavailable as error:

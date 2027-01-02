@@ -113,9 +113,14 @@ class SqliteAssessmentRepository:
                 raise ValueError(
                     "assessment_id already exists; history is never overwritten.") from None
             if idempotency_key is not None:
-                connection.execute(
+                claimed = connection.execute(
                     "UPDATE risk_idempotency SET assessment_id = ? WHERE idempotency_key = ?"
                     " AND assessment_id IS NULL", (record.assessment_id, idempotency_key))
+                if claimed.rowcount != 1:
+                    # Another request saved under this key first (after a takeover), or
+                    # the key was released: never let one key name two assessments.
+                    raise IdempotencyConflict(
+                        "Idempotency-Key is no longer reserved for this request; nothing was saved.")
             connection.execute("COMMIT")
         except BaseException:
             connection.execute("ROLLBACK")
