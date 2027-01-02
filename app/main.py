@@ -9,7 +9,7 @@ from fastapi.responses import Response
 
 from app.errors import error
 from app.integration import cors, risk
-from app.routers import payment_catalog, payments, quotes, reconciliation
+from app.routers import arrivals, payment_catalog, payments, quotes, reconciliation
 
 
 def create_app() -> FastAPI:
@@ -23,6 +23,7 @@ def create_app() -> FastAPI:
     application.include_router(reconciliation.router)
     application.include_router(payment_catalog.router)
     application.include_router(quotes.router)
+    application.include_router(arrivals.router)
     mounted = risk.mount_requested()
     if mounted:
         risk.mount_risk_routes(application)

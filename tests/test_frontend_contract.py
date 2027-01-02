@@ -26,6 +26,7 @@ DEFAULT_OPERATIONS = {
     ("get", "/health"), ("get", "/payments"), ("post", "/payments"), ("get", "/payments/{payment_id}"),
     ("get", "/payments/{payment_id}/reconciliation"), ("get", "/payments/{payment_id}/status"),
     ("post", "/payments/{payment_id}/status"), ("post", "/quotes"), ("post", "/reconcile"),
+    ("get", "/arrival-estimates"),
     ("post", "/reconciliation-runs"), ("get", "/reconciliation-runs/{run_id}")}
 RISK_OPERATIONS = {
     ("post", "/risk/assessments"), ("get", "/risk/assessments/{assessment_id}"),
@@ -84,7 +85,13 @@ def test_main_application_errors_are_documented_as_the_error_envelope(documents)
             for status, reply in document["paths"][path][method]["responses"].items():
                 if status.startswith(("4", "5")):
                     ref = reply["content"]["application/json"]["schema"]["$ref"]
-                    assert ref.rsplit("/", 1)[1] in {"ApiError", "ErrorResponse"}, (method, path, status)
+                    name = ref.rsplit("/", 1)[1]
+                    assert name in {"ApiError", "ErrorResponse", "ArrivalErrorResponse"}, (method, path, status)
+                    schemas = document["components"]["schemas"]
+                    envelope = schemas[name]
+                    assert envelope["required"] == ["error"] and set(envelope["properties"]) == {"error"}
+                    detail = schemas[envelope["properties"]["error"]["$ref"].rsplit("/", 1)[1]]
+                    assert set(detail["properties"]) == {"code", "message"} == set(detail["required"])
 
 
 def check(document, method, template, reply):
@@ -100,10 +107,21 @@ def check(document, method, template, reply):
     return reply
 
 
-def test_real_replies_match_the_documents(monkeypatch, documents):
+def test_real_replies_match_the_documents(monkeypatch, documents, tmp_path):
     _, doc = documents
     c = mounted(monkeypatch)
     h = {"X-Internal-Key": KEY}
+
+    from app.services import arrivals
+    from tests.test_backend_a_arrivals import write as write_history
+    monkeypatch.setenv(arrivals.HISTORY_ENV_VAR, str(tmp_path / "absent.csv"))
+    check(doc, "get", "/arrival-estimates", c.get("/arrival-estimates?currency=USD"))  # 503
+    write_history(tmp_path / "history.csv")
+    monkeypatch.setenv(arrivals.HISTORY_ENV_VAR, str(tmp_path / "history.csv"))
+    check(doc, "get", "/arrival-estimates",
+          c.get("/arrival-estimates?currency=USD&initiated_at=2026-01-07T10:00:00%2B05:30"))
+    check(doc, "get", "/arrival-estimates", c.get("/arrival-estimates?currency=AED"))
+    check(doc, "get", "/arrival-estimates", c.get("/arrival-estimates?currency=usd"))
 
     check(doc, "get", "/health", c.get("/health"))
     quote = check(doc, "post", "/quotes", c.post("/quotes", json={

@@ -163,11 +163,34 @@ configurable with `CBIQ_QUOTE_TTL_SECONDS`; it is not a business, Data or regula
 The digest detects a changed record but is not a signature. A saved quote is a synthetic
 estimate, not a promise of what a payment would cost. No money moves.
 
-## Arrival estimator
+## Arrival estimator: `GET /arrival-estimates`
 
-`backend/arrival_estimator.py` is a library only; no endpoint exposes it, and no project
-or Data requirement for one was found. With too little history it returns
-`INSUFFICIENT_DATA` and no arrival dates; it never invents one.
+The frontend's arrival screen needs it, so the library is exposed read-only (nothing is saved):
+
+```http
+GET /arrival-estimates?currency=USD&initiated_at=2026-01-07T10:00:00%2B05:30
+```
+
+| Input | Rule |
+|---|---|
+| `currency` | required, `^[A-Z]{3}$`, one of the 8 supported currencies (arrival does not depend on pricing approval) |
+| `initiated_at` | optional ISO 8601 **with offset**, ASCII digits only; default now |
+
+**Inputs, all synthetic:**
+- Providers and cut-offs come from `providers.json` (`cutoff_ist`, in `Asia/Kolkata`).
+- History comes from credited rows of `07_synthetic_demo_data/payments.csv` (or `CBIQ_ARRIVAL_HISTORY_FILE`). The corridor is `INR-<currency>`.
+- Business days are Monday to Friday. **No holidays are configured**, because no holiday data exists for these providers; each response says so in `calendar_note`. All 500 demo rows agree with that calendar.
+
+**Results.** Each provider gets a `status`:
+- `estimated`: P10 / P50 / P90 of its recorded settlement times (nearest rank).
+- `insufficient_data`: no dates.
+- `error`: no dates.
+
+`guaranteed` is always `false`. The advertised `settle_min_days` / `settle_max_days` are **not** used to invent dates.
+
+**Errors:** 422 `INVALID_REQUEST` or `UNSUPPORTED_CURRENCY`; 503 `ARRIVAL_DATA_UNAVAILABLE` (history or provider file missing or unreadable), in the usual `{"error": {code, message}}` envelope.
+
+Tests: `tests/test_backend_a_arrivals.py` (24), including parity with a direct library call.
 
 ## Main application integration (Backend A)
 
