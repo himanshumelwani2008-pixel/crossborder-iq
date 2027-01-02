@@ -2,10 +2,12 @@
 
 Date: 2027-01-02. All data, prices and rates are synthetic. Nothing was pushed or merged.
 
-**Classification: the whole backend is BLOCKED BY EXTERNAL OWNER.** Three reasons:
-1. The full test suite has 3 failures that only Backend B's owner may clear.
-2. There is no user authentication or authorisation.
-3. Several Backend C policies contradict the brief and await their owner.
+**Classification: the whole backend is BLOCKED BY EXTERNAL OWNER.** Two reasons:
+1. There is no user authentication or authorisation.
+2. Several Backend C policies contradict the brief and await their owner.
+
+The 3 strict xfail markers were removed with Backend B's approval (2027-01-02, register B1).
+The full suite now has no failures.
 
 For frontend development against a local server, readiness is **COMPLETE WITH DOCUMENTED
 LIMITATION** (see `FRONTEND_INTEGRATION_READINESS_REPORT.md`). Open decisions are listed
@@ -81,7 +83,7 @@ unconfirmed (register D5).
 | B2 Evidence consumption (`from_view`) | COMPLETE | `REFERENCE_DUPLICATE` → 50; `LINE_ALREADY_USED` and `POSSIBLE_REPEAT_UPLOAD` → under review, not checked, no duplicate factor (Backend C's real code and synthetic views). Missing or invalid evidence is never a confirmation. |
 | B3 Six routes | COMPLETE WITH DOCUMENTED LIMITATION | All 6 mounted and reachable over real HTTP. The contract test validates each reply against OpenAPI. Limitation: no per-user authorisation or data ownership (P2). |
 | B4 B → C integration | COMPLETE | Real two-service tests (`test_end_to_end.py`, `test_backend_real_http.py`): C stopping → 503, history unchanged |
-| B5 Three strict xfails | BLOCKED BY EXTERNAL OWNER | Steps 1–5 done: each fails on `a4ac531` (xfail) and passes on `backend/completion` for the right reason. Markers kept; removal needs Backend B (B1). **The full suite shows them as 3 failures.** |
+| B5 Three strict xfails | COMPLETE | Each fails on `a4ac531` and passes on `backend/completion` for the right reason. The markers were removed with Backend B's approval (2027-01-02); the tests stay. The markerless file still fails all three on `a4ac531` (3 failed, 3 passed), so they remain regression checks. |
 | B6 Typing and lint | COMPLETE | 7 mypy errors fixed with no behaviour change (23,328-combination equivalence check); unused import removed. Awaiting owner review (B2). |
 | B7 History persistence | BLOCKED BY EXTERNAL OWNER | In memory only (Backend B's documented design); lost on restart. No idempotency contract (B3, B7). |
 
@@ -135,8 +137,8 @@ python scripts/measure_performance.py
 
 | Check | Python 3.13.18 | Python 3.11.18 |
 |---|---|---|
-| Full suite, no Data files | 1427 passed, 9 skipped, **3 failed** (strict XPASS, B5) | identical |
-| Full suite, unofficial data copy | 1434 passed, 2 skipped, **3 failed** (same) | identical |
+| Full suite, no Data files | **1430 passed, 9 skipped, 0 failed** (after removing the markers; before: 1427 passed, 3 failed) | identical |
+| Full suite, unofficial data copy | 1434 passed, 2 skipped, 3 failed (strict XPASS). Run **before** the markers were removed; not rerun since | identical |
 | mypy `app backend` (project settings) | 0 errors in 56 files (was 7) | 0 errors |
 | mypy `--strict`, Backend A files + `risk_anomaly.py` | 0 errors in 20 files | — |
 | mypy `--strict`, whole tree (information) | 157 errors in 19 files owned by B and C | — |
@@ -195,7 +197,6 @@ See the register for the full list. The ones that stop "complete":
 
 | Blocker | Owner | Decision | Impact | Safe interim |
 |---|---|---|---|---|
-| Strict XPASS markers | Backend B | approve removal (B1) | suite shows 3 failures | markers kept |
 | C4/C5 policy contradiction | Backend C (+ Backend B) | choose and implement (C4) | confirmations withdrawn by unverifiable rows | review, never a false confirmation |
 | Date window 0–5 vs 0–7 | Backend C | confirm (C1) | days 6–7 go to review | conservative |
 | Missing Backend C commits | Backend C | publish or withdraw (C3) | Option A, tightened rule and idempotency unverifiable | — |

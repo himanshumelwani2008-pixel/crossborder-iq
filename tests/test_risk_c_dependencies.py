@@ -1,7 +1,9 @@
 """What Backend B needs from Backend C, run against C's real code in-process.
 
-The ``xfail`` tests reproduce open Backend C defects. They are strict: once C
-is fixed they fail as "unexpectedly passed", and the marker should be removed.
+Three of these tests once reproduced Backend C defects and were marked as
+expected failures. Backend C fixed the defects (``b9eae08``), and the markers
+were removed with Backend B's approval on 2027-01-02. The tests stay as
+regression checks.
 """
 
 import pytest
@@ -57,7 +59,6 @@ def test_b_reads_a_confirmed_match(c):
     assert len(seen_by_b(c).confirmed) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="Backend C: latest_for hides earlier matches")
 def test_a_later_period_does_not_hide_a_confirmed_match(c):
     statement(c, "L1", "2026-01-10")
     statement(c, "L2", "2026-03-10", reference="SOMETHING-ELSE", debit="5.00")
@@ -73,7 +74,6 @@ def create_again(c, invoice_id):
         "amount": "1000.10", "currency": "USD", "provider_id": quote["cheapest_provider_id"]})
 
 
-@pytest.mark.xfail(strict=True, reason="Backend C: paid Priority 3 invoices are accepted again")
 def test_a_paid_dataset_invoice_cannot_be_recorded_again(c):
     assert create_again(c, "P3INV900001").status_code == 409
 
@@ -95,7 +95,6 @@ def test_the_same_statement_uploaded_twice_stays_confirmed(c):
     assert len(seen_by_b(c).confirmed) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="Backend C: a second debit in a later run stays matched")
 def test_a_second_debit_is_not_shown_as_confirmed(c):
     statement(c, "L1", "2026-01-10")
     statement(c, "L2", "2026-01-11")

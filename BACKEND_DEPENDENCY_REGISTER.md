@@ -34,7 +34,7 @@ that was not given in writing.**
 
 | # | Item | Evidence | Decision required | Impact | Safe interim | Status |
 |---|---|---|---|---|---|---|
-| B1 | Remove the 3 strict xfail markers in `tests/test_risk_c_dependencies.py` | On `backend/completion` all three XPASS for the correct reason: L1 stays confirmed; 409 `DUPLICATE_PAYMENT`; both debits go to review with `REFERENCE_DUPLICATE` | Approve removing the markers (keeping the tests) | Full suite: **3 failed** (strict XPASS) until then | Markers untouched | Awaiting written approval |
+| B1 | Remove the 3 strict xfail markers in `tests/test_risk_c_dependencies.py` | On `backend/completion` all three XPASS for the correct reason: L1 stays confirmed; 409 `DUPLICATE_PAYMENT`; both debits go to review with `REFERENCE_DUPLICATE` | Approve removing the markers (keeping the tests) | None now | Markers removed, tests kept (2027-01-02) | Confirmed and implemented |
 | B2 | Review commit `cf219f8` (typing fixes in `risk_anomaly.py`, unused import) | mypy: 7 errors → 0; old and new `build_features` identical on 23,328 input combinations | Accept or reject | None on behaviour | — | Awaiting written approval |
 | B3 | Persistent risk history | `InMemoryAssessmentRepository` only; lost on restart and split between worker processes | A durable repository design (schema, retention) | History lost on restart; run one worker | Documented | Awaiting written approval |
 | B4 | Declare the fields' allowed values in the schema (`risk_level`, `recommendation`, `severity`, `assessment_status`, `data_confidence`) | Plain strings in OpenAPI; values come from enums in `risk_models.py` | Use enum types in `AssessmentOut` | Typed clients get plain strings | Values documented and contract-tested | Awaiting written approval |

@@ -55,9 +55,10 @@ the patch carry no identity and are not compared. Please confirm or change this 
 
 ## Tests
 
-`tests/test_risk_c_dependencies.py` has one strict `xfail` test for each of 1, 2 and 3, and a test
-that the same debit uploaded twice stays confirmed. With the patch, the three `xfail` tests report
-"unexpectedly passed" and every other test passes. Remove the three markers when applying.
+`tests/test_risk_c_dependencies.py` has one test for each of 1, 2 and 3, and a test that the
+same debit uploaded twice stays confirmed. Backend C fixed 1, 2 and 3 in `b9eae08`, and the three
+strict `xfail` markers were removed with Backend B's approval on 2027-01-02. The tests stay as
+regression checks.
 
 ## Patch for 1, 2 and 3
 
