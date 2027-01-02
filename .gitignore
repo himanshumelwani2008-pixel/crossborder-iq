@@ -44,3 +44,6 @@ Thumbs.db
 *.log
 *.tmp
 *.swp
+
+# Unofficial demo data copied by scripts/fetch_unofficial_demo_data.sh
+/local-data/
