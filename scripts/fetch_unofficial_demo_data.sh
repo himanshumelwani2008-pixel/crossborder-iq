@@ -25,6 +25,8 @@ mkdir -p "$DEST"
 paths=()
 for folder in "${FOLDERS[@]}"; do paths+=("crossborder-iq-data/$folder"); done
 git archive --format=tar "$PINNED" "${paths[@]}" | tar -x -C "$DEST" --strip-components=1
+# Provider pricing has one source: the repository's own providers.json.
+rm -f "$DEST/07_synthetic_demo_data/providers.json"
 cat > "$DEST/NOT_OFFICIAL.txt" <<NOTE
 Synthetic demo data copied from branch $BRANCH at commit $PINNED.
 This is NOT the official Data package. Do not describe it as official.
